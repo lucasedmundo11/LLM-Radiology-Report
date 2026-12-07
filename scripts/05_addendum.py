@@ -34,11 +34,12 @@ lo, hi = rr.text.str.len().quantile([0.05, 0.95])
 rr = rr[rr.text.str.len().between(lo, hi)]
 
 # grupos pareados por modalidade (mesma distribuição de modalidade nos dois grupos)
-with_add = rr[rr.has_addendum].groupby("modality", group_keys=False).apply(
-    lambda g: g.sample(min(len(g), args.n // len(config.MODALITIES)), random_state=config.SEED))
-without = rr[~rr.has_addendum & ~rr.subject_id.isin(with_add.subject_id)]
-without = without.groupby("modality", group_keys=False).apply(
-    lambda g: g.sample(int((with_add.modality == g.name).sum()), random_state=config.SEED))
+k = args.n // len(config.MODALITIES)
+with_add = pd.concat([g.sample(min(len(g), k), random_state=config.SEED)
+                      for _, g in rr[rr.has_addendum].groupby("modality")])
+pool = rr[~rr.has_addendum & ~rr.subject_id.isin(with_add.subject_id)]
+without = pd.concat([pool[pool.modality == m].sample(int(c), random_state=config.SEED)
+                     for m, c in with_add.modality.value_counts().items()])
 grp = pd.concat([with_add.assign(group="com_adendo"), without.assign(group="sem_adendo")])
 grp["item_id"] = grp.note_id + "::addendum_study"
 print(grp.groupby(["group", "modality"]).size().unstack())
