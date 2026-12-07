@@ -1,6 +1,19 @@
 # 03 — Metodologia
 
 > Decisões do grupo (2026-12-07): incluir Prometheus-7B e mais modelos médicos; **sem anotação humana**; amostragem e dimensionamento definidos por critério estatístico e de hardware (abaixo).
+>
+> **Ajustes feitos na implementação (2026-12-07):**
+> - Elegíveis após filtros (RR, F+I, sem adendo, P5–P95): **1.140.697**.
+> - **Omissão** remove o 1º achado *positivo*: frases negativas, de comunicação ou de recomendação são preservadas.
+> - **Inserção** escolhe o achado pela *região anatômica* inferida do laudo (cabeça, tórax, abdome, coluna, vascular, MSK, mama).
+> - **Prompt v2**, congelado após o smoke test (n=15 laudos):
+>   - O v1 fazia os Gemma-4B citarem a impressão no campo `evidence` em 100% dos casos e marcarem tudo como `false`.
+>   - O v2 pede uma `analysis` curta **antes** das flags e a `evidence` **depois**, preenchida só se houver flag.
+>   - Inclui um aviso neutro ("alguns laudos têm erro, outros não").
+>   - Limita o tamanho dos campos de texto no esquema JSON (`maxLength`).
+>   - Efeito no smoke test: AUROC do Gemma 0,60→0,74, do Phi 0,70→0,84 e do MedGemma 0,50→0,57.
+> - O teste de estabilidade usa `rubric_v2_paraphrase`.
+> - Os 15 laudos do smoke test também estão no conjunto final (vazamento pequeno, 5%). Isso fica registrado como limitação.
 
 ## Pergunta de pesquisa
 LLMs abertos de pequeno porte (3,8–8B, executáveis em notebook/Colab) conseguem **avaliar a qualidade de laudos radiológicos reais, sem laudo de referência**, e detectar erros clinicamente relevantes? O treino médico, ou o treino específico para avaliar com rubrica, melhora esse desempenho em relação ao modelo geral com o **mesmo backbone**?
