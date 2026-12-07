@@ -1,2 +1,18 @@
 \section{Resultados e discussão}\label{sec:resultados}
-(a preencher)
+
+\subsection{Perfil estrutural e linguístico dos laudos}
+A Tabela~\ref{tab:descritivas} resume as métricas determinísticas para os 1.977.910 laudos. A completude estrutural varia bastante entre modalidades: TC e RM têm em média 5,2 das 6 seções esperadas e quase sempre trazem achados e impressão, enquanto 42\% das radiografias de tórax não têm uma seção de achados separada --- o laudo se resume à impressão, com mediana de 74 palavras. No total, apenas 30,7\% dos laudos têm as seis seções; a indicação clínica está presente em 96,4\%, a comparação com exames anteriores em 72,2\%, a técnica em 57,0\% e o cabeçalho do exame em 44,7\%. Termos de incerteza (\emph{possibly}, \emph{cannot be excluded}, \emph{likely}\ldots) aparecem em média 0,44 vez a cada 100 palavras, mais nas modalidades seccionais e nas radiografias de tórax do que no ultrassom. O índice de Flesch, entre 20 e 26, indica texto de leitura muito difícil, típico da linguagem técnica. Recomendações explícitas de conduta aparecem em 10,6\% dos laudos.
+
+\begin{table}[ht]
+\centering
+\caption{Métricas determinísticas por modalidade (laudos RR). Contagens de palavras em mediana (Q1--Q3); Seções = média de seções presentes entre as 6 esperadas; F e I = presença de FINDINGS e IMPRESSION; Incert. = termos de incerteza por 100 palavras (média); Flesch = facilidade de leitura (média).}
+\label{tab:descritivas}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{tabelas/tab1_descritivas}
+\end{table}
+
+Essas diferenças motivaram a estratificação por modalidade na amostra avaliada pelos LLMs: um mesmo critério de ``completude'' tem significados distintos para uma radiografia de tórax de rotina e para uma tomografia de abdome.
+
+\subsection{Detecção de erros pelos LLMs}
+(a preencher com os resultados da execução principal)

@@ -16,6 +16,7 @@ dependencies = [
   "tqdm",
   "matplotlib",
   "requests",
+  "jinja2",
 ]
 
 [project.optional-dependencies]
