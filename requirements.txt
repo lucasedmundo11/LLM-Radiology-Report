@@ -1,0 +1,20 @@
+# Núcleo (local e Colab)
+pandas>=2.2
+numpy>=1.26
+scipy>=1.13
+statsmodels>=0.14
+scikit-learn>=1.5
+krippendorff>=0.8
+textstat>=0.7
+pydantic>=2.7
+tqdm
+matplotlib
+seaborn
+gdown>=5.2
+huggingface_hub>=1.0
+
+# Inferência (Colab com GPU)
+transformers>=4.50
+accelerate
+bitsandbytes
+# vllm  # instalar no Colab: pip install vllm

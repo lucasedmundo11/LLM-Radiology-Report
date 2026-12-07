@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Dados MIMIC-IV-Note (PhysioNet Credentialed DUA: NÃO versionar) ---
+data/
+*.csv
+*.csv.gz
+notebooks/reference/
+outputs/
