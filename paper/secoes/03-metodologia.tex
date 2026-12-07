@@ -1,6 +1,6 @@
 \section{Metodologia}\label{sec:metodo}
 
-A Figura~\ref{fig:pipeline} resume o pipeline. Todo o código, os prompts e as rotinas de análise estão no repositório do projeto; os dados não são redistribuídos, por força do acordo de uso do PhysioNet~\cite{Goldberger_2000}.
+A Figura~\ref{fig:pipeline} resume o pipeline. Código, prompts e rotinas de análise estão no repositório do projeto\footnote{\url{https://github.com/lucasedmundo11/LLM-Radiology-Report}}, junto com um notebook para o Google Colab. Os dados não são redistribuídos, por força do acordo de uso do PhysioNet~\cite{Goldberger_2000}, e a avaliação dos laudos foi feita inteiramente com modelos locais.
 
 \begin{figure}[ht]
 \centering
@@ -10,11 +10,11 @@ A Figura~\ref{fig:pipeline} resume o pipeline. Todo o código, os prompts e as r
 $\downarrow$\\
 elegíveis (FINDINGS + IMPRESSION) $\rightarrow$ amostra 5 modalidades $\times$ 60 = \textbf{300 originais}\\[2pt]
 $\downarrow$\\
-injeção de 1 erro por laudo (5 tipos $\times$ 60) = \textbf{300 perturbados}\\[2pt]
+injeção de 1 erro por laudo (5 tipos $\times$ 60) = \textbf{300 perturbados} $\rightarrow$ auditoria automática\\[2pt]
 $\downarrow$\\
-7 LLMs abertos $\times$ 600 itens (rubrica, JSON, temperatura 0)\\[2pt]
+7 LLMs abertos $\times$ 600 itens (rubrica, JSON, temperatura 0) \;+\; baseline por regras\\[2pt]
 $\downarrow$\\
-Se/Esp/AUROC $\cdot$ pares geral$\times$médico $\cdot$ por tipo/modalidade $\cdot$ concordância $\cdot$ estabilidade}}
+Se/Esp/AUROC $\cdot$ pares geral$\times$médico $\cdot$ tipo/modalidade/tamanho $\cdot$ concordância $\cdot$ estabilidade $\cdot$ robustez}}
 \caption{Pipeline de avaliação.}
 \label{fig:pipeline}
 \end{figure}
@@ -23,21 +23,23 @@ Se/Esp/AUROC $\cdot$ pares geral$\times$médico $\cdot$ por tipo/modalidade $\cd
 Usamos as primeiras 2.000.000 de notas do arquivo de radiologia do MIMIC-IV-Note~v2.2~\cite{Johnson_MIMICIVNote_2023}, limite indicado pela organização da disciplina por haver registros malformados após esse ponto. O conjunto contém 1.977.910 laudos e 22.090 adendos de 204.375 pacientes. A modalidade foi inferida do nome do exame (\texttt{radiology\_detail}), descartando modificadores de faturamento: radiografia de tórax (RX), tomografia (TC), ressonância (RM), ultrassom (US) e ``outros''. Dados de identificação foram substituídos por ``\_\_\_'' na origem; por isso, critérios como identificação do paciente e datas, bem como CID e prescrição (inexistentes em laudo de imagem), ficaram fora do escopo.
 
 \subsection{Dimensões de qualidade}
-Adaptamos os critérios propostos para o projeto ao laudo radiológico: \textbf{D1} completude estrutural (presença das seções EXAMINATION, INDICATION, TECHNIQUE, COMPARISON, FINDINGS e IMPRESSION); \textbf{D2} consistência entre achados e impressão (o ``nexo causal''); \textbf{D3} resposta à indicação clínica; \textbf{D4} linguagem (ortografia, ambiguidade, excesso de termos de incerteza); e \textbf{D5} qualidade da impressão. D1 e parte de D4 são medidas por regras; D2--D5, pelos LLMs.
+Adaptamos ao laudo radiológico os critérios de qualidade propostos para o projeto: \textbf{D1} completude estrutural (presença das seções EXAMINATION, INDICATION, TECHNIQUE, COMPARISON, FINDINGS e IMPRESSION); \textbf{D2} consistência entre achados e impressão (o ``nexo causal''); \textbf{D3} resposta à indicação clínica; \textbf{D4} linguagem (ortografia, ambiguidade, excesso de termos de incerteza); e \textbf{D5} qualidade da impressão. D1 e parte de D4 são medidas por regras; D2--D5, pelos LLMs.
 
 \subsection{Métricas determinísticas}
-Um parser reconhece os cabeçalhos de seção de nível superior (e seus sinônimos), preservando subcabeçalhos de órgãos dentro dos achados. Para cada laudo calculamos número de seções, palavras por seção, densidade de termos de incerteza (\emph{hedging}) por 100 palavras, índice de legibilidade de Flesch e contagem de trechos anonimizados. As estatísticas são reportadas por modalidade (média, mediana e quartis).
+Um parser reconhece os cabeçalhos de seção de nível superior (e seus sinônimos), preservando os subcabeçalhos de órgãos dentro dos achados. Para cada laudo calculamos número de seções, palavras por seção, densidade de termos de incerteza (\emph{hedging}) por 100 palavras, índice de legibilidade de Flesch e contagem de trechos anonimizados, reportados por modalidade.
 
 \subsection{Amostragem e injeção de erros}
 São elegíveis os laudos com FINDINGS e IMPRESSION não vazias, sem adendo e com comprimento entre os percentis 5 e 95 (1.140.697 laudos). Sorteamos, com semente fixa, 60 laudos por modalidade, no máximo um por paciente. Cada laudo recebe exatamente \textbf{um} erro, de forma balanceada (12 por tipo em cada modalidade), seguindo as categorias de \citet{Gertz_2024}, sempre na seção IMPRESSION:
 \begin{itemize}
-\item \textbf{omissão}: remoção do primeiro achado positivo da impressão (frases negativas, de comunicação ou de recomendação são preservadas);
+\item \textbf{omissão}: remoção do primeiro achado positivo da impressão, com renumeração dos itens seguintes (frases negativas, de comunicação ou de recomendação são preservadas);
 \item \textbf{inserção}: acréscimo de um achado positivo ausente de todo o laudo, escolhido de uma lista compatível com a região anatômica do exame;
 \item \textbf{ortografia}: transposição de duas letras em um termo clínico;
 \item \textbf{lateralidade}: troca de \emph{left}/\emph{right} em uma ocorrência;
 \item \textbf{outros}: remoção de uma negação (``no X'' $\rightarrow$ ``X'') ou inversão de gravidade/evolução (\emph{small}$\leftrightarrow$\emph{large}, \emph{mild}$\leftrightarrow$\emph{severe}).
 \end{itemize}
-A injeção é feita por regras, sem LLM, e registra o trecho original e o novo. O conjunto final tem 300 laudos originais e 300 perturbados, num desenho pareado em que cada laudo é o controle da sua própria versão com erro. Uma amostra de cada tipo foi inspecionada manualmente quanto à plausibilidade.
+A injeção é feita por regras, sem LLM, e registra o trecho original e o novo. O conjunto final tem 300 laudos originais e 300 perturbados, num desenho pareado em que cada laudo é o controle da sua própria versão com erro.
+
+\paragraph{Auditoria das perturbações.} Como não há anotação humana, as 300 perturbações foram auditadas automaticamente: todas alteram apenas a impressão, mantêm os achados intactos e não esvaziam a seção. A auditoria também estima um \emph{teto de detectabilidade} --- a fração de erros que pode ser percebida apenas pelo texto: 95\% nas trocas de lado (o lado original aparece nos achados) e 83\% nas omissões (o achado removido continua descrito nos achados); nos demais tipos o erro é visível por construção. Uma primeira versão da omissão deixava lacunas na numeração (``1., 3.'') em 47\% dos casos, uma pista superficial; o injetor passou a renumerar os itens e esses 28 laudos foram reavaliados por todos os modelos.
 
 \paragraph{Tamanho amostral.} Com 300 positivos e sensibilidade esperada próxima de 0,8, o intervalo de confiança de 95\% tem meia-largura de $\pm$4,5 pontos percentuais; por tipo de erro ($n=60$), $\pm$10~pp. Para detectar uma diferença pareada de 10~pp entre dois modelos com 20\% de discordância, poder de 80\% e correção de Bonferroni para seis comparações, são necessários 239 pares~\cite{Connor_1987}; nosso $n=300$ atende a esse requisito.
 
@@ -48,7 +50,8 @@ Avaliamos três pares com o mesmo backbone e um avaliador geral (Tabela~\ref{tab
 \centering
 \caption{Modelos avaliados.}
 \label{tab:modelos}
-\small
+\scriptsize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llll}
 \toprule
 Backbone & Geral & Especializado & Tipo \\
@@ -62,7 +65,21 @@ Mistral 7B & -- & Prometheus-7B-v2.0~\cite{Kim_Prometheus2_2024} & avaliador ger
 \end{table}
 
 \subsection{LLM como avaliador}
-Todos os modelos gerais e médicos recebem a mesma rubrica em formato de \emph{checklist}: cinco itens booleanos, um por tipo de erro, mais notas de 1 a 5 para consistência (D2), resposta à indicação (D3), linguagem (D4) e qualidade da impressão (D5), e um campo de evidência. A saída é restrita a JSON por decodificação guiada por esquema, com temperatura zero, semente fixa e o modo de raciocínio desligado nos modelos Qwen3. Os dois avaliadores especializados recebem a rubrica no formato nativo de cada um: lista de critérios negativos com resposta booleana para o HuatuoGPT-3-Grader e \emph{absolute grading} sem referência (nota de 1 a 5) para o Prometheus. Consideramos que o modelo \emph{acusou erro} quando marca ao menos um item (ou, no Prometheus, nota $\leq 3$). Como escore contínuo para a curva ROC usamos o número de itens marcados, com a nota de consistência como critério de desempate (no Prometheus, $6-\text{nota}$).
+Os modelos gerais e médicos recebem a mesma rubrica em formato de \emph{checklist}: cinco itens booleanos, um por tipo de erro, mais notas de 1 a 5 para consistência (D2), resposta à indicação (D3), linguagem (D4) e qualidade da impressão (D5). O prompt atribui ao modelo o papel de radiologista que audita laudos de colegas, avisa que ``alguns laudos contêm erro e outros não'' e pede primeiro uma análise curta (uma ou duas frases comparando a impressão com os achados), depois as respostas do checklist e, só se houver item marcado, a citação do trecho errado. A saída é restrita a JSON por decodificação guiada por esquema, com temperatura zero, semente fixa e o modo de raciocínio desligado nos modelos Qwen3.
+
+Essa versão do prompt (v2) foi fixada após um teste piloto com 15 laudos. Na primeira versão, que pedia a evidência antes da decisão, os modelos Gemma copiavam a impressão no campo de evidência em todos os casos e não marcavam nenhum erro; ordenar ``analisar, decidir, citar'' resolveu o problema. Os 15 laudos do piloto fazem parte do conjunto final, e por isso repetimos as análises sem eles.
+
+Os dois avaliadores especializados recebem a rubrica no formato nativo de cada um: lista de critérios negativos com resposta booleana para o HuatuoGPT-3-Grader e \emph{absolute grading} sem referência (nota de 1 a 5) para o Prometheus. Consideramos que o modelo \emph{acusou erro} quando marca ao menos um item (ou, no Prometheus, nota $\leq 3$). Como escore contínuo para a curva ROC usamos o número de itens marcados, com a nota de consistência como critério de desempate (no Prometheus, $6-\text{nota}$).
+
+\paragraph{Referências de comparação.} Para dimensionar o ganho dos LLMs implementamos um \emph{baseline} por regras lexicais, sem LLM: palavras raras no corpus (ortografia), pares lado--estrutura que contradizem os achados (lateralidade), frases da impressão com pouca sobreposição lexical com os achados (inserção) e termos negados nos achados mas afirmados na impressão (contradição). Avaliamos também, de forma exploratória, um \emph{ensemble} dos cinco LLMs que superaram o baseline, com escore igual à média dos postos percentuais e decisão por maioria.
 
 \subsection{Análise estatística}
-Para cada modelo calculamos sensibilidade (perturbados sinalizados) e especificidade (originais não sinalizados) com intervalos de Wilson~\cite{Wilson_1927}, F1, AUROC com intervalo de DeLong~\cite{DeLong_1988,Hanley_1982} e a \emph{discriminação pareada} --- a proporção de laudos em que a versão perturbada recebe escore maior que a original. Também medimos a \emph{sensibilidade do tipo correto}, isto é, se o item marcado corresponde ao erro inserido. Os pares geral $\times$ especializado são comparados por McNemar exato~\cite{McNemar_1947} (acerto por item) e pelo teste de DeLong (AUROC), com correção de Bonferroni. A concordância entre modelos é medida pelo $\kappa$ de Cohen~\cite{Cohen_1960} na decisão binária e pelo $\alpha$ de Krippendorff nas notas D2--D5 dos laudos originais. A estabilidade é estimada reavaliando 50 itens com uma paráfrase do prompt. Como verificação de sanidade, um juiz aleatório e um oráculo passam pelo mesmo código e produzem AUROC de 0,52 e 1,00, respectivamente.
+Para cada modelo calculamos sensibilidade (perturbados sinalizados) e especificidade (originais não sinalizados) com intervalos de Wilson~\cite{Wilson_1927}, F1, AUROC com intervalo de DeLong~\cite{DeLong_1988,Hanley_1982} e a \emph{discriminação pareada} --- a proporção de laudos em que a versão perturbada recebe escore maior que a original. Como o ponto de operação de cada modelo é diferente, reportamos também a sensibilidade no limiar que garante especificidade $\geq 0{,}90$. Medimos ainda a \emph{sensibilidade do item correto}, isto é, se o item marcado corresponde ao erro inserido, e a variação do AUROC por modalidade e por tercil de tamanho do laudo.
+
+Os pares geral $\times$ especializado são comparados por McNemar exato~\cite{McNemar_1947} (acerto por item) e pelo teste de DeLong (AUROC), com correção de Bonferroni para seis testes. Como o par Qwen3 $\times$ HuatuoGPT-3-Grader usa prompts diferentes, rodamos um experimento de controle trocando os templates: o HuatuoGPT com o prompt genérico e o Qwen3 com o template do HuatuoGPT.
+
+A concordância entre modelos é medida pelo $\kappa$ de Cohen~\cite{Cohen_1960} na decisão binária e pelo $\alpha$ de Krippendorff nas notas D2--D5 dos laudos originais. A estabilidade é estimada reavaliando 50 itens com uma paráfrase do prompt. A validade convergente das notas é medida pela correlação de Spearman com as métricas determinísticas.
+
+Como análises de robustez, recalculamos os intervalos do AUROC por \emph{bootstrap} reamostrando laudos (o original e o perturbado do mesmo laudo não são independentes), excluímos os laudos do piloto e contamos as respostas não interpretáveis como ``sem erro''. Como verificação de sanidade, um juiz aleatório e um oráculo passam pelo mesmo código e produzem AUROC de 0,52 e 1,00, respectivamente.
+
+\paragraph{Erros reais (exploratório).} Laudos que recebem adendo muitas vezes são corrigidos ou complementados depois de emitidos. Comparamos a taxa de sinalização do melhor modelo em 250 laudos com adendo e 250 sem, pareados por modalidade e por tercil de tamanho, com teste de Mann-Whitney unilateral e regressão logística ajustada pelo tamanho.

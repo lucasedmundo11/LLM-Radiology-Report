@@ -35,7 +35,7 @@ res = A.add_ensemble(res)  # juiz combinado (média de ranks dos 5 LLMs funciona
 print("itens por modelo:", res.groupby("model").size().to_dict())
 
 
-def save(df: pd.DataFrame, name: str, latex: bool = True, **fmt) -> None:
+def save(df: pd.DataFrame, name: str, latex: bool = False, **fmt) -> None:
     df.to_csv(OUT / f"{name}.csv", index=False)
     if latex:
         (TAB / f"{name}.tex").write_text(df.to_latex(index=False, float_format="%.2f", na_rep="--", **fmt))
@@ -48,7 +48,8 @@ save(det, "tab2_deteccao")
 bt = A.by_error_type(res)
 save(bt, "tab_tipo_erro", latex=False)
 save(A.by_modality(res), "tab_modalidade", latex=False)
-save(A.by_length(res, ev), "tab_tamanho", latex=False)
+tl = A.by_length(res, ev)
+save(tl, "tab_tamanho", latex=False)
 aud = config.OUTPUTS / "analysis" / "auditoria_perturbacoes.csv"
 if aud.exists():
     save(A.detectability_ceiling(pd.read_csv(aud)), "teto_detectabilidade", latex=False)
@@ -80,5 +81,5 @@ if swap_dir.exists() and any(swap_dir.glob("*.jsonl")):
 
 plots.forest_auroc(det, FIG / "fig_auroc.pdf")
 plots.heatmap_error_types(bt, FIG / "fig_sens_tipo.pdf", "sens")
-plots.heatmap_error_types(bt, FIG / "fig_sens_tipo_correto.pdf", "typed_sens")
+plots.length_auroc(tl, FIG / "fig_tamanho.pdf")
 print("\nfiguras em", FIG)

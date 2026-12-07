@@ -8,24 +8,39 @@ Avaliação **sem referência** da qualidade de laudos radiológicos (MIMIC-IV-N
 - Ambiente, hardware e modelos: [`docs/04-ambiente.md`](docs/04-ambiente.md)
 - Artigo (SBC, LaTeX): [`paper/`](paper/) · Notebook Colab: [`notebooks/pipeline.ipynb`](notebooks/pipeline.ipynb)
 
-> Os dados do MIMIC-IV-Note estão sob a DUA do PhysioNet e **não** são versionados (`data/` e `outputs/` estão no `.gitignore`). Nenhum texto é enviado a APIs externas.
+> Os dados do MIMIC-IV-Note estão sob a DUA do PhysioNet e **não** são versionados (`data/` e `outputs/` estão no `.gitignore`). A avaliação dos laudos é feita apenas com modelos abertos executados localmente.
 
 ## Pipeline
 
 | Etapa | Script | Saída |
 |---|---|---|
-| 1. Métricas determinísticas (2M notas) | `scripts/01_metrics.py` | `outputs/metrics.parquet`, Tabela 1 |
+| 1. Métricas determinísticas (2M notas) | `scripts/01_metrics.py` | `outputs/metrics.parquet`, Tabela 2 do artigo |
 | 2. Amostra 5×60 + injeção de 5 tipos de erro | `scripts/02_sample_perturb.py` | `outputs/eval_set.parquet` (600 itens) |
-| 3. LLM-juiz (7 modelos) | `scripts/03_judge.py` / `scripts/run_all.sh` | `outputs/judge/<prompt>/<modelo>.jsonl` |
-| 4. Análise e figuras | `scripts/04_analysis.py` | `outputs/analysis/*.csv`, `paper/figs`, `paper/tabelas` |
+| 2b. Auditoria automática das perturbações | `scripts/02b_audit_perturbations.py` | teto de detectabilidade |
+| 3. LLM-juiz (7 modelos + estabilidade) | `scripts/03_judge.py` / `scripts/run_all.sh` | `outputs/judge/<prompt>/<modelo>.jsonl` |
+| 3b. Baseline por regras (sem LLM) | `scripts/03b_baseline.py` | `outputs/judge/baseline/` |
+| 3c. Robustez (troca de prompt, adendos pareados) | `scripts/run_robustez.sh` | `outputs/judge/swap_v2/`, `addendum_pareado/` |
+| 4. Análise e figuras | `scripts/04_analysis.py` | `outputs/analysis/*.csv`, `paper/figs/` |
 | 5. Exploratória: laudos com adendo | `scripts/05_addendum.py` | `outputs/analysis/addendum_*.csv` |
+| 6. Tabelas do artigo | `scripts/06_paper_tables.py` | `paper/tabelas/p_*.tex` |
+
+## Principais resultados
+| Modelo | AUROC [IC95%] |
+|---|---|
+| Ensemble de 5 LLMs (exploratório) | 0,81 [0,78–0,85] |
+| HuatuoGPT-3-Grader-8B | 0,75 [0,72–0,78] |
+| Phi-3.5-mini · Gemma3-4B · MediPhi · Qwen3-8B | 0,69–0,70 |
+| Baseline por regras (sem LLM) | 0,61 |
+| MedGemma-1.5-4B · Prometheus-7B | ≈ acaso |
+
+Detalhes em `docs/05-resultados.md` e `docs/06-analise-adversarial.md`; artigo em `paper/main.pdf`.
 
 ## Reprodução local (macOS/Linux com Ollama)
 
 ```bash
 # 1) dados do curso em data/raw/: radiology_primeiras_2000000_notas.csv, radiology_detail.csv.gz
 uv venv .venv && uv pip install -e ".[dev]" --python .venv/bin/python
-.venv/bin/python -m pytest                      # 53 testes com laudos sintéticos
+.venv/bin/python -m pytest                      # 55 testes com laudos sintéticos
 
 # 2) modelos (GGUF Q4_K_M)
 for m in gemma3:4b phi3.5:3.8b qwen3:8b \
@@ -35,9 +50,10 @@ do ollama pull $m; done
 
 # 3) pipeline
 .venv/bin/python scripts/01_metrics.py
-.venv/bin/python scripts/02_sample_perturb.py
+.venv/bin/python scripts/02_sample_perturb.py && .venv/bin/python scripts/02b_audit_perturbations.py
 caffeinate -i bash scripts/run_all.sh         # ~4,5 h num M4 Pro (7 modelos × 600 + estabilidade)
-.venv/bin/python scripts/04_analysis.py --run v2 --stability v2_paraphrase
+caffeinate -i bash scripts/run_robustez.sh    # ~2,5 h: baseline, troca de prompt, adendos pareados
+.venv/bin/python scripts/04_analysis.py && .venv/bin/python scripts/06_paper_tables.py
 cd paper && tectonic -X compile main.tex
 ```
 

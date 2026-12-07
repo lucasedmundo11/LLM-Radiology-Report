@@ -15,4 +15,91 @@ A Tabela~\ref{tab:descritivas} resume as métricas determinísticas para os 1.97
 Essas diferenças motivaram a estratificação por modalidade na amostra avaliada pelos LLMs: um mesmo critério de ``completude'' tem significados distintos para uma radiografia de tórax de rotina e para uma tomografia de abdome.
 
 \subsection{Detecção de erros pelos LLMs}
-(a preencher com os resultados da execução principal)
+Todos os modelos responderam no formato esperado em pelo menos 99,5\% dos 600 itens. A Tabela~\ref{tab:deteccao} e a Figura~\ref{fig:auroc} mostram o desempenho. Cinco dos sete modelos discriminam os laudos com erro claramente acima do acaso, com AUROC entre 0,69 e 0,75, e superam o baseline por regras (0,61). O melhor modelo isolado é o HuatuoGPT-3-Grader-8B (AUROC 0,75; sensibilidade 0,61; especificidade 0,87), que também é o mais rápido (1,6~s por laudo, pois responde só com a lista de booleanos). Os outros quatro se diferenciam menos pela capacidade de discriminar do que pelo ponto de operação: o Qwen3 e o Gemma3 são conservadores (especificidade acima de 0,9, sensibilidade abaixo de 0,45), enquanto o Phi-3.5 marca erro em quase tudo (sensibilidade 0,84, especificidade 0,42).
+
+Dois modelos ficaram no nível do acaso. A MedGemma marcou erro em apenas 8\% dos laudos perturbados e deu nota máxima de consistência a todos os 600 itens; em vários casos sua análise textual chega a notar que um achado da impressão ``não está descrito nos achados'' e, mesmo assim, responde que não há inserção. O Prometheus, por sua vez, atribuiu notas com a mesma distribuição a originais e perturbados (moda 3 em ambos): a rubrica holística de 1 a 5 não separou os grupos.
+
+\begin{table}[ht]
+\centering
+\caption{Detecção de erros (300 originais + 300 perturbados), ordenada por AUROC. IC95\% de Wilson para proporções e de DeLong para o AUROC. Se@Esp$\geq$0,90: sensibilidade no limiar que garante especificidade de pelo menos 0,90. $^\ast$Combinação exploratória dos cinco LLMs acima do baseline.}
+\label{tab:deteccao}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{tabelas/p_deteccao}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{figs/fig_auroc.pdf}
+\caption{AUROC com IC95\% (DeLong). A linha tracejada marca o acaso.}
+\label{fig:auroc}
+\end{figure}
+
+Combinar os modelos ajuda. A média dos postos dos cinco LLMs funcionais atinge AUROC de 0,81 [0,78--0,85] e, com especificidade de 0,90, detecta 59\% dos erros --- contra no máximo 44\% de qualquer modelo isolado nesse mesmo ponto. Como os membros foram escolhidos depois de observados os resultados, tratamos esse número como exploratório.
+
+A escolha do ponto de operação muda o ranking. O escore do HuatuoGPT tem só cinco níveis (o número de itens marcados), e o limiar seguinte ao padrão já leva a especificidade a 0,96, com sensibilidade de 0,29; nesse regime de alta precisão, Gemma3 (0,44) e Qwen3 (0,41) são preferíveis. Para triagem, em que perder erros custa mais que revisar laudos corretos, o HuatuoGPT ou o ensemble são as melhores opções.
+
+\subsection{Modelo geral \emph{versus} especializado}
+A Tabela~\ref{tab:pares} compara os modelos de mesmo backbone. O efeito do treino médico depende do tipo de treino. A MedGemma é muito pior que o Gemma3 de origem ($\Delta$AUROC $=-0{,}16$), e a MediPhi não difere do Phi-3.5 em AUROC, embora troque sensibilidade por especificidade. Só o HuatuoGPT-3-Grader, treinado especificamente para \emph{avaliar} respostas médicas com rubrica, supera o seu modelo base ($+0{,}06$; $p=0{,}002$ após Bonferroni).
+
+\begin{table}[ht]
+\centering
+\caption{Pares geral $\times$ especializado (600 itens). $^\dagger$Valores de $p$ com correção de Bonferroni para seis testes.}
+\label{tab:pares}
+\scriptsize
+\input{tabelas/p_pares}
+\end{table}
+
+Como o HuatuoGPT recebeu o próprio template, a vantagem poderia vir do formato do prompt e não do modelo. O experimento de troca de templates (Tabela~\ref{tab:troca}) descarta essa explicação: com o mesmo prompt genérico, o HuatuoGPT supera o Qwen3 por 0,09 de AUROC, e com o template do HuatuoGPT a diferença sobe para 0,17. O Qwen3 piora bastante com o template curto do HuatuoGPT, enquanto o HuatuoGPT funciona tão bem com o nosso prompt genérico quanto com o seu (0,78 contra 0,75; $p=0{,}19$).
+
+\begin{table}[ht]
+\centering
+\caption{Controle do formato de prompt no par Qwen3 $\times$ HuatuoGPT-3-Grader (600 itens por condição).}
+\label{tab:troca}
+\scriptsize
+\input{tabelas/p_troca}
+\end{table}
+
+\subsection{Tipo de erro, modalidade e tamanho do laudo}
+A Figura~\ref{fig:tipo} detalha a sensibilidade por tipo de erro. A inserção de um achado inexistente é o erro mais fácil: os bons modelos detectam de 75\% a 95\% dos casos. A omissão é o mais difícil: Qwen3 e Gemma3 detectam 5\% e 17\%, e o HuatuoGPT, 43\%, abaixo do teto de 83\% estimado pela auditoria. Ao contrário do que esperávamos, a ortografia também é difícil para os LLMs (de 23\% a 50\% entre os modelos funcionais, exceto o Phi-3.5), enquanto o baseline por regras, que só procura palavras raras no corpus, detecta 78\%. Uma explicação plausível é que a tokenização em subpalavras torna transposições de letras pouco salientes para o modelo. Mesmo quando acusam erro, os modelos frequentemente marcam o item errado: a sensibilidade do item correto do HuatuoGPT é de 0,88 para inserção, mas de 0,13 para negação e gravidade.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{figs/fig_sens_tipo.pdf}
+\caption{Sensibilidade por tipo de erro (60 laudos por célula).}
+\label{fig:tipo}
+\end{figure}
+
+Por modalidade não há padrão consistente: a ressonância tem o menor AUROC no ensemble (0,76) e no Gemma3 (0,60), mas a modalidade mais difícil varia de um modelo para outro. O tamanho do laudo, por outro lado, afeta todos os modelos (Figura~\ref{fig:tamanho}): do tercil mais curto para o mais longo, o AUROC cai de 0,80 para 0,71 no HuatuoGPT e de 0,76 para 0,63 no Qwen3. Como os laudos de TC e RM são os mais longos (Tabela~\ref{tab:descritivas}), esse efeito penaliza justamente os exames mais complexos.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{figs/fig_tamanho.pdf}
+\caption{AUROC por tercil de tamanho do laudo original (200 itens por tercil).}
+\label{fig:tamanho}
+\end{figure}
+
+\subsection{Concordância, estabilidade e custo}
+Na decisão binária, os bons avaliadores concordam moderadamente entre si ($\kappa$ de 0,39 a 0,52 entre HuatuoGPT, Qwen3, Gemma3 e MediPhi); o Phi-3.5, que marca quase tudo, concorda pouco com os demais ($\kappa \leq 0{,}30$). As notas holísticas de 1 a 5, ao contrário, praticamente não concordam: o $\alpha$ de Krippendorff fica entre $-0{,}01$ e $0{,}08$, e não passa de 0,13 mesmo sem a MedGemma, que dá nota constante. Essas notas também quase não se correlacionam com as métricas determinísticas ($|\rho| \leq 0{,}15$). Em conjunto, os resultados indicam que o \emph{checklist} de erros é um instrumento muito mais confiável que a nota global.
+
+Reavaliar 50 itens com uma paráfrase do prompt mantém a decisão em 82\% a 88\% dos casos nos cinco modelos funcionais ($\kappa$ de 0,59 a 0,68; Tabela~\ref{tab:estab}); o Prometheus é o menos estável ($\kappa=0{,}20$). Todos os modelos rodam em um notebook, de 1,6 a 6,7~s por laudo; a execução completa (7 modelos $\times$ 600 itens) levou cerca de 4~h.
+
+\begin{table}[ht]
+\centering
+\caption{Estabilidade frente a uma paráfrase do prompt (50 itens) e custo (mediana por laudo, Apple M4 Pro, Q4\_K\_M).}
+\label{tab:estab}
+\scriptsize
+\input{tabelas/p_estab_custo}
+\end{table}
+
+\subsection{Robustez e erros reais}
+Os resultados resistem às verificações de robustez. Os intervalos do AUROC por bootstrap de laudos praticamente coincidem com os de DeLong (HuatuoGPT: 0,72--0,78 nos dois métodos); excluir os 15 laudos do piloto muda o AUROC em no máximo 0,004; e contar as respostas não interpretáveis como ``sem erro'' não altera nenhum número.
+
+Na análise exploratória com erros reais, o HuatuoGPT marcou erro em 22,4\% dos laudos que depois receberam adendo, contra 17,2\% dos laudos sem adendo pareados por modalidade e tamanho. A diferença vai na direção esperada, mas não é significativa (Mann-Whitney unilateral, $p=0{,}085$; razão de chances ajustada pelo tamanho 1,37, $p=0{,}17$). O adendo nem sempre corrige um erro do texto, e erros reais tendem a ser mais sutis que os inseridos; com o desenho atual, não há evidência de que o juiz antecipe os laudos que serão corrigidos.
+
+\subsection{Discussão}
+A primeira hipótese se confirma em parte. Modelos abertos de 4 a 8 bilhões de parâmetros detectam erros acima do acaso e do baseline lexical, mas ficam longe dos 82,7\% relatados para o GPT-4 por \citet{Gertz_2024}: a melhor combinação de sensibilidade e especificidade de um modelo isolado é 0,61/0,87. Parte da distância se deve ao desenho mais exigente aqui adotado, com metade dos laudos sem erro e sem avisar ao modelo quantos erros procurar, mas a lacuna é real, sobretudo para omissões. O ensemble reduz essa distância a um custo computacional ainda compatível com um notebook.
+
+A segunda hipótese, de que o treino médico melhora o avaliador, não se confirma de forma geral. Treino médico voltado a responder perguntas ou gerar texto clínico (MedGemma, MediPhi) não transferiu para a auditoria de laudos; no caso da MedGemma, o modelo descreve a inconsistência e mesmo assim não a sinaliza, o que sugere excesso de alinhamento para respostas tranquilizadoras. O que funcionou foi o treino para \emph{avaliar}: o HuatuoGPT-3-Grader supera o próprio backbone com qualquer prompt. Já um avaliador geral (Prometheus) com rubrica holística não serve para a tarefa, o que reforça o uso de checklists específicos, como fazem GREEN e FineRadScore em contexto referenciado~\cite{Ostmeier_2024,Huang_FineRadScore_2024}.
+
+A terceira hipótese se confirma para a omissão, o erro mais difícil, mas não para a ortografia, que esperávamos fácil. Na prática, isso sugere um pipeline híbrido: regras e dicionário para ortografia, LLM para inconsistências de conteúdo e, para omissões, uma verificação dedicada achado a achado. A queda de desempenho em laudos longos aponta na mesma direção: dividir o laudo e verificar cada frase da impressão separadamente deve ajudar os modelos pequenos.
