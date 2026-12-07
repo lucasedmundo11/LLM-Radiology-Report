@@ -29,3 +29,14 @@ Objetivo: procurar inconsistências e ameaças à validade antes de escrever o a
 - Uma quantização (Q4_K_M), T = 0, uma semente; vLLM (Colab) pode diferir numericamente do Ollama.
 - Inglês, um único hospital (BIDMC); sem padrão-ouro humano.
 - **Notebook do Colab e backend vLLM ainda não executados** — precisa de um teste real no Colab.
+
+## E. Status das correções (executadas em 07/12, `scripts/run_robustez.sh`)
+| Problema | Correção | Resultado |
+|---|---|---|
+| B1 lacuna na numeração | injetor renumera; 28 itens reavaliados × 7 modelos (+3 de estabilidade) | resolvido; Se de omissão mudou nos dois sentidos (Gemma 0,20→0,17; Huatuo 0,40→0,43; Phi 0,67→0,70) → pista não era explorada; conclusões iguais |
+| B2 H2 × formato de prompt | troca de templates Qwen3 ↔ Huatuo (600 itens cada) | resolvido; Huatuo > Qwen3 com o prompt igualado (+0,09 genérico; +0,17 template Huatuo) → efeito é do treino como avaliador |
+| B3 ponto de operação | `rob_sens_esp90` | reportado; ranking muda a Esp ≥ 0,90 |
+| B4 adendos × tamanho | pareamento modalidade × tercil, 250/grupo, + logística ajustada | diferença de tamanho não significativa (p = 0,29); efeito do adendo não significativo (p = 0,085; OR ajustado 1,37, p = 0,17) |
+| B5 rótulo Krippendorff | `krippendorff_table` lista avaliadores e exclui constantes | corrigido; α ≤ 0,13 |
+| C ensemble / bootstrap / sensibilidade | `add_ensemble`, `cluster_bootstrap_auc`, `sensitivity_checks` | Ensemble AUROC 0,81 [0,78–0,85] (exploratório); bootstrap ≈ DeLong; smoke/ITT sem efeito |
+Pendente: teste real do notebook no Colab (backend vLLM) — depende do usuário.
