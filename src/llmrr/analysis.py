@@ -1,0 +1,249 @@
+"""Análise estatística: detecção de erros, comparação entre pares, concordância e estabilidade."""
+from __future__ import annotations
+
+from itertools import combinations
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+from sklearn.metrics import cohen_kappa_score, roc_auc_score
+from statsmodels.stats.contingency_tables import mcnemar
+from statsmodels.stats.proportion import proportion_confint
+
+from . import config
+from .prompts import ITEM_TO_ERROR, ITEMS, SCORES
+
+Z = stats.norm.ppf(0.975)
+
+
+# --------------------------------------------------------------------------- carga
+
+def load_results(run_dir: Path, eval_set: pd.DataFrame) -> pd.DataFrame:
+    """Concatena os JSONL de todos os modelos de `run_dir` e junta com o conjunto de avaliação."""
+    frames = [pd.read_json(p, lines=True) for p in sorted(Path(run_dir).glob("*.jsonl"))]
+    if not frames:
+        raise FileNotFoundError(run_dir)
+    res = pd.concat(frames, ignore_index=True)
+    meta = eval_set[["item_id", "note_id", "modality", "variant", "error_type", "label"]]
+    return res.merge(meta, on="item_id", how="inner")
+
+
+# --------------------------------------------------------------------------- IC e testes
+
+def wilson(k: int, n: int) -> tuple[float, float, float]:
+    if n == 0:
+        return (np.nan, np.nan, np.nan)
+    lo, hi = proportion_confint(k, n, method="wilson")
+    return k / n, lo, hi
+
+
+def _midrank(x: np.ndarray) -> np.ndarray:
+    return stats.rankdata(x)
+
+
+def delong_cov(y: np.ndarray, scores: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """AUCs e matriz de covariância de DeLong (Sun & Xu, 2014) para k scores correlacionados."""
+    y = np.asarray(y).astype(bool)
+    pos, neg = np.where(y)[0], np.where(~y)[0]
+    m, n = len(pos), len(neg)
+    k = len(scores)
+    aucs, v01, v10 = np.zeros(k), np.zeros((k, m)), np.zeros((k, n))
+    for r, s in enumerate(scores):
+        s = np.asarray(s, float)
+        tx, ty, tz = _midrank(s[pos]), _midrank(s[neg]), _midrank(np.concatenate([s[pos], s[neg]]))
+        aucs[r] = (tz[:m].sum() - m * (m + 1) / 2) / (m * n)
+        v01[r] = (tz[:m] - tx) / n
+        v10[r] = 1.0 - (tz[m:] - ty) / m
+    s01 = np.atleast_2d(np.cov(v01))
+    s10 = np.atleast_2d(np.cov(v10))
+    return aucs, s01 / m + s10 / n
+
+
+def auc_ci(y, s) -> tuple[float, float, float]:
+    a, cov = delong_cov(y, [s])
+    se = float(np.sqrt(cov[0, 0]))
+    return a[0], max(0.0, a[0] - Z * se), min(1.0, a[0] + Z * se)
+
+
+def delong_test(y, s1, s2) -> tuple[float, float]:
+    """Diferença de AUC (s2 − s1) e p-valor bicaudal."""
+    a, cov = delong_cov(y, [s1, s2])
+    var = cov[0, 0] + cov[1, 1] - 2 * cov[0, 1]
+    d = a[1] - a[0]
+    if var <= 0:
+        return d, 1.0
+    return d, 2 * stats.norm.sf(abs(d) / np.sqrt(var))
+
+
+# --------------------------------------------------------------------------- tabelas
+
+def detection_table(res: pd.DataFrame) -> pd.DataFrame:
+    """Tab. 2 — por modelo: parse, Se, Esp, F1, AUROC (com IC95%) e discriminação pareada."""
+    rows = []
+    for model, g in res.groupby("model", sort=False):
+        ok = g[g.parse_ok.astype(bool)]
+        pos, neg = ok[ok.label == 1], ok[ok.label == 0]
+        se = wilson(int(pos.has_error.astype(bool).sum()), len(pos))
+        sp = wilson(int((~neg.has_error.astype(bool)).sum()), len(neg))
+        tp, fp = se[0] * len(pos), (1 - sp[0]) * len(neg)
+        prec = tp / (tp + fp) if tp + fp else np.nan
+        f1 = 2 * prec * se[0] / (prec + se[0]) if prec + se[0] else np.nan
+        auc = auc_ci(ok.label.values, ok.score.astype(float).values) if ok.label.nunique() == 2 else (np.nan,) * 3
+        # discriminação pareada: P(score perturbado > score original do MESMO laudo); empates = 0,5
+        w = ok.pivot_table(index="note_id", columns="variant", values="score", aggfunc="first").dropna()
+        pair = ((w.perturbado > w.original) + 0.5 * (w.perturbado == w.original)).mean() if len(w) else np.nan
+        rows.append({"model": model, "n": len(g), "parse_ok": len(ok) / len(g),
+                     "sens": se[0], "sens_lo": se[1], "sens_hi": se[2],
+                     "spec": sp[0], "spec_lo": sp[1], "spec_hi": sp[2], "f1": f1,
+                     "auroc": auc[0], "auroc_lo": auc[1], "auroc_hi": auc[2], "paired_discrim": pair})
+    return pd.DataFrame(rows)
+
+
+def by_error_type(res: pd.DataFrame) -> pd.DataFrame:
+    """Fig. 1 — por modelo × tipo de erro: Se (qualquer alerta) e Se do tipo correto (localização)."""
+    pert = res[(res.label == 1) & res.parse_ok.astype(bool)].copy()
+    err_to_item = {v: k for k, v in ITEM_TO_ERROR.items()}
+
+    def typed(r):
+        item = err_to_item[r.error_type]
+        v = r.get(item)
+        return bool(v) if v is not None and not (isinstance(v, float) and np.isnan(v)) else np.nan
+
+    pert["typed_hit"] = pert.apply(typed, axis=1)
+    out = pert.groupby(["model", "error_type"]).agg(
+        n=("has_error", "size"), sens=("has_error", lambda s: s.astype(bool).mean()),
+        typed_sens=("typed_hit", "mean")).reset_index()
+    return out
+
+
+def by_modality(res: pd.DataFrame) -> pd.DataFrame:
+    ok = res[res.parse_ok.astype(bool)]
+    rows = []
+    for (m, mod), g in ok.groupby(["model", "modality"]):
+        auc = roc_auc_score(g.label, g.score.astype(float)) if g.label.nunique() == 2 else np.nan
+        rows.append({"model": m, "modality": mod, "auroc": auc,
+                     "sens": g[g.label == 1].has_error.astype(bool).mean(),
+                     "spec": 1 - g[g.label == 0].has_error.astype(bool).mean()})
+    return pd.DataFrame(rows)
+
+
+def pair_tests(res: pd.DataFrame, pairs=config.PAIRS) -> pd.DataFrame:
+    """Tab. 3 — geral × especializado: McNemar exato (acerto por item) e DeLong (AUROC), Bonferroni."""
+    rows = []
+    for a, b in pairs:
+        ga = res[(res.model == a) & res.parse_ok.astype(bool)].set_index("item_id")
+        gb = res[(res.model == b) & res.parse_ok.astype(bool)].set_index("item_id")
+        ids = ga.index.intersection(gb.index)
+        if len(ids) == 0:
+            continue
+        ga, gb = ga.loc[ids], gb.loc[ids]
+        ca = ga.has_error.astype(bool) == ga.label.astype(bool)
+        cb = gb.has_error.astype(bool) == gb.label.astype(bool)
+        tab = [[int((ca & cb).sum()), int((ca & ~cb).sum())], [int((~ca & cb).sum()), int((~ca & ~cb).sum())]]
+        p_mc = mcnemar(tab, exact=True).pvalue
+        d_auc, p_auc = delong_test(ga.label.values, ga.score.astype(float).values, gb.score.astype(float).values)
+        rows.append({"geral": a, "especializado": b, "n": len(ids), "acc_geral": ca.mean(), "acc_espec": cb.mean(),
+                     "b_so_geral": tab[0][1], "c_so_espec": tab[1][0], "p_mcnemar": p_mc,
+                     "delta_auroc": d_auc, "p_delong": p_auc})
+    out = pd.DataFrame(rows)
+    if len(out):
+        k = len(out) * 2
+        out["p_mcnemar_bonf"] = (out.p_mcnemar * k).clip(upper=1)
+        out["p_delong_bonf"] = (out.p_delong * k).clip(upper=1)
+    return out
+
+
+def krippendorff_alpha(res: pd.DataFrame, score: str = "consistency", only_originals: bool = True) -> float:
+    import krippendorff
+    d = res[res.parse_ok.astype(bool)]
+    if only_originals:
+        d = d[d.label == 0]
+    w = d.pivot_table(index="model", columns="item_id", values=score, aggfunc="first")
+    w = w.dropna(how="all")
+    if len(w) < 2:
+        return np.nan
+    return float(krippendorff.alpha(reliability_data=w.values.astype(float), level_of_measurement="ordinal"))
+
+
+def agreement_table(res: pd.DataFrame) -> pd.DataFrame:
+    """Tab. 4a — κ de Cohen par a par em has_error (todos os itens)."""
+    d = res[res.parse_ok.astype(bool)].pivot_table(index="item_id", columns="model", values="has_error",
+                                                    aggfunc="first")
+    models = list(d.columns)
+    k = pd.DataFrame(np.eye(len(models)), index=models, columns=models)
+    for a, b in combinations(models, 2):
+        x = d[[a, b]].dropna().astype(bool)
+        k.loc[a, b] = k.loc[b, a] = cohen_kappa_score(x[a], x[b]) if len(x) else np.nan
+    return k
+
+
+def stability_table(res_v1: pd.DataFrame, res_para: pd.DataFrame) -> pd.DataFrame:
+    """Tab. 4b — teste-reteste com prompt parafraseado: κ em has_error e Spearman no score."""
+    rows = []
+    for m, gp in res_para.groupby("model"):
+        g1 = res_v1[res_v1.model == m].set_index("item_id")
+        gp = gp.set_index("item_id")
+        ids = g1.index.intersection(gp.index)
+        a, b = g1.loc[ids], gp.loc[ids]
+        ok = a.parse_ok.astype(bool) & b.parse_ok.astype(bool)
+        a, b = a[ok], b[ok]
+        rows.append({"model": m, "n": int(ok.sum()),
+                     "agree": (a.has_error.astype(bool) == b.has_error.astype(bool)).mean(),
+                     "kappa": cohen_kappa_score(a.has_error.astype(bool), b.has_error.astype(bool)),
+                     "spearman_score": stats.spearmanr(a.score, b.score).statistic})
+    return pd.DataFrame(rows)
+
+
+def convergent_validity(res: pd.DataFrame, metrics: pd.DataFrame) -> pd.DataFrame:
+    """Spearman entre notas do LLM (originais) e métricas determinísticas do mesmo laudo."""
+    d = res[(res.label == 0) & res.parse_ok.astype(bool)].merge(
+        metrics[["note_id", "hedges_per_100w", "flesch", "n_core_sections", "impression_words"]], on="note_id")
+    rows = []
+    for m, g in d.groupby("model"):
+        for llm_col, det_col in [("language", "hedges_per_100w"), ("language", "flesch"),
+                                 ("impression_quality", "impression_words"), ("consistency", "n_core_sections")]:
+            x = g[[llm_col, det_col]].dropna()
+            if len(x) > 10 and x[llm_col].nunique() > 1:
+                r = stats.spearmanr(x[llm_col], x[det_col])
+                rows.append({"model": m, "llm": llm_col, "det": det_col, "rho": r.statistic, "p": r.pvalue, "n": len(x)})
+    return pd.DataFrame(rows)
+
+
+def cost_table(res: pd.DataFrame) -> pd.DataFrame:
+    return res.groupby("model").agg(s_per_report=("wall_seconds", "mean"), out_tokens=("output_tokens", "mean"),
+                                    prompt_tokens=("prompt_tokens", "mean")).reset_index()
+
+
+def power_table() -> pd.DataFrame:
+    """Cálculo amostral usado na metodologia (reproduz os números do artigo)."""
+    zb = stats.norm.ppf(0.8)
+    rows = []
+    for p in (0.7, 0.8, 0.9):
+        rows.append({"analise": f"IC95 proporção p={p}", "n_para_±5pp": int(np.ceil(Z**2 * p * (1 - p) / 0.05**2)),
+                     "meia_largura_n300_pp": 100 * Z * np.sqrt(p * (1 - p) / 300),
+                     "meia_largura_n60_pp": 100 * Z * np.sqrt(p * (1 - p) / 60)})
+    zB = stats.norm.ppf(1 - 0.05 / 12)
+    for pd_, d in [(0.2, 0.1)]:
+        n = (Z * np.sqrt(pd_) + zb * np.sqrt(pd_ - d**2)) ** 2 / d**2
+        nB = (zB * np.sqrt(pd_) + zb * np.sqrt(pd_ - d**2)) ** 2 / d**2
+        rows.append({"analise": f"McNemar Δ={d}, discordância={pd_}, poder 80%", "n": round(n), "n_bonferroni6": round(nB)})
+    return pd.DataFrame(rows)
+
+
+def simulated_sanity(eval_set: pd.DataFrame, seed: int = config.SEED) -> pd.DataFrame:
+    """Sanidade: juiz aleatório (AUROC≈0,5) e oráculo (AUROC=1) passando pelo mesmo código."""
+    rng = np.random.default_rng(seed)
+    base = eval_set[["item_id"]].copy()
+    rand = base.assign(model="random", parse_ok=True, score=rng.random(len(base)))
+    rand["has_error"] = rand.score > 0.5
+    orac = base.assign(model="oracle", parse_ok=True, score=eval_set.label.values.astype(float),
+                       has_error=eval_set.label.values.astype(bool))
+    for d in (rand, orac):
+        for k in ITEMS:
+            d[k] = None
+        for k in SCORES:
+            d[k] = None
+    res = pd.concat([rand, orac]).merge(eval_set[["item_id", "note_id", "modality", "variant", "error_type", "label"]],
+                                        on="item_id")
+    return detection_table(res)

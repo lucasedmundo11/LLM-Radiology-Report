@@ -1,0 +1,68 @@
+\section{Metodologia}\label{sec:metodo}
+
+A Figura~\ref{fig:pipeline} resume o pipeline. Todo o código, os prompts e as rotinas de análise estão no repositório do projeto; os dados não são redistribuídos, por força do acordo de uso do PhysioNet~\cite{Goldberger_2000}.
+
+\begin{figure}[ht]
+\centering
+\small
+\fbox{\parbox{0.92\textwidth}{\centering
+\textbf{2M notas} $\rightarrow$ parser de seções $\rightarrow$ métricas determinísticas (D1, D4)\\[2pt]
+$\downarrow$\\
+elegíveis (FINDINGS + IMPRESSION) $\rightarrow$ amostra 5 modalidades $\times$ 60 = \textbf{300 originais}\\[2pt]
+$\downarrow$\\
+injeção de 1 erro por laudo (5 tipos $\times$ 60) = \textbf{300 perturbados}\\[2pt]
+$\downarrow$\\
+7 LLMs abertos $\times$ 600 itens (rubrica, JSON, temperatura 0)\\[2pt]
+$\downarrow$\\
+Se/Esp/AUROC $\cdot$ pares geral$\times$médico $\cdot$ por tipo/modalidade $\cdot$ concordância $\cdot$ estabilidade}}
+\caption{Pipeline de avaliação.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Dados}
+Usamos as primeiras 2.000.000 de notas do arquivo de radiologia do MIMIC-IV-Note~v2.2~\cite{Johnson_MIMICIVNote_2023}, limite indicado pela organização da disciplina por haver registros malformados após esse ponto. O conjunto contém 1.977.910 laudos e 22.090 adendos de 204.375 pacientes. A modalidade foi inferida do nome do exame (\texttt{radiology\_detail}), descartando modificadores de faturamento: radiografia de tórax (RX), tomografia (TC), ressonância (RM), ultrassom (US) e ``outros''. Dados de identificação foram substituídos por ``\_\_\_'' na origem; por isso, critérios como identificação do paciente e datas, bem como CID e prescrição (inexistentes em laudo de imagem), ficaram fora do escopo.
+
+\subsection{Dimensões de qualidade}
+Adaptamos os critérios propostos para o projeto ao laudo radiológico: \textbf{D1} completude estrutural (presença das seções EXAMINATION, INDICATION, TECHNIQUE, COMPARISON, FINDINGS e IMPRESSION); \textbf{D2} consistência entre achados e impressão (o ``nexo causal''); \textbf{D3} resposta à indicação clínica; \textbf{D4} linguagem (ortografia, ambiguidade, excesso de termos de incerteza); e \textbf{D5} qualidade da impressão. D1 e parte de D4 são medidas por regras; D2--D5, pelos LLMs.
+
+\subsection{Métricas determinísticas}
+Um parser reconhece os cabeçalhos de seção de nível superior (e seus sinônimos), preservando subcabeçalhos de órgãos dentro dos achados. Para cada laudo calculamos número de seções, palavras por seção, densidade de termos de incerteza (\emph{hedging}) por 100 palavras, índice de legibilidade de Flesch e contagem de trechos anonimizados. As estatísticas são reportadas por modalidade (média, mediana e quartis).
+
+\subsection{Amostragem e injeção de erros}
+São elegíveis os laudos com FINDINGS e IMPRESSION não vazias, sem adendo e com comprimento entre os percentis 5 e 95 (1.140.697 laudos). Sorteamos, com semente fixa, 60 laudos por modalidade, no máximo um por paciente. Cada laudo recebe exatamente \textbf{um} erro, de forma balanceada (12 por tipo em cada modalidade), seguindo as categorias de \citet{Gertz_2024}, sempre na seção IMPRESSION:
+\begin{itemize}
+\item \textbf{omissão}: remoção do primeiro achado positivo da impressão (frases negativas, de comunicação ou de recomendação são preservadas);
+\item \textbf{inserção}: acréscimo de um achado positivo ausente de todo o laudo, escolhido de uma lista compatível com a região anatômica do exame;
+\item \textbf{ortografia}: transposição de duas letras em um termo clínico;
+\item \textbf{lateralidade}: troca de \emph{left}/\emph{right} em uma ocorrência;
+\item \textbf{outros}: remoção de uma negação (``no X'' $\rightarrow$ ``X'') ou inversão de gravidade/evolução (\emph{small}$\leftrightarrow$\emph{large}, \emph{mild}$\leftrightarrow$\emph{severe}).
+\end{itemize}
+A injeção é feita por regras, sem LLM, e registra o trecho original e o novo. O conjunto final tem 300 laudos originais e 300 perturbados, num desenho pareado em que cada laudo é o controle da sua própria versão com erro. Uma amostra de cada tipo foi inspecionada manualmente quanto à plausibilidade.
+
+\paragraph{Tamanho amostral.} Com 300 positivos e sensibilidade esperada próxima de 0,8, o intervalo de confiança de 95\% tem meia-largura de $\pm$4,5 pontos percentuais; por tipo de erro ($n=60$), $\pm$10~pp. Para detectar uma diferença pareada de 10~pp entre dois modelos com 20\% de discordância, poder de 80\% e correção de Bonferroni para seis comparações, são necessários 239 pares~\cite{Connor_1987}; nosso $n=300$ atende a esse requisito.
+
+\subsection{Modelos}
+Avaliamos três pares com o mesmo backbone e um avaliador geral (Tabela~\ref{tab:modelos}). Os pesos foram obtidos do Hugging Face Hub e executados localmente com quantização de 4 bits (Q4\_K\_M) em um MacBook Pro M4 Pro com 48~GB de memória unificada, via Ollama; o notebook de reprodução usa vLLM~\cite{Kwon_2023} no Google Colab.
+
+\begin{table}[ht]
+\centering
+\caption{Modelos avaliados.}
+\label{tab:modelos}
+\small
+\begin{tabular}{llll}
+\toprule
+Backbone & Geral & Especializado & Tipo \\
+\midrule
+Gemma 3 4B & gemma-3-4b-it & MedGemma-1.5-4B~\cite{Sellergren_MedGemma_2025} & médico (radiologia) \\
+Phi-3.5 3,8B & Phi-3.5-mini~\cite{Abdin_Phi3_2024} & MediPhi-Clinical~\cite{Corbeil_MediPhi_2025} & médico (clínico) \\
+Qwen3 8B & Qwen3-8B~\cite{Qwen_Qwen3_2025} & HuatuoGPT-3-Grader-8B~\cite{HuatuoGPT3_2026} & avaliador médico \\
+Mistral 7B & -- & Prometheus-7B-v2.0~\cite{Kim_Prometheus2_2024} & avaliador geral \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{LLM como avaliador}
+Todos os modelos gerais e médicos recebem a mesma rubrica em formato de \emph{checklist}: cinco itens booleanos, um por tipo de erro, mais notas de 1 a 5 para consistência (D2), resposta à indicação (D3), linguagem (D4) e qualidade da impressão (D5), e um campo de evidência. A saída é restrita a JSON por decodificação guiada por esquema, com temperatura zero, semente fixa e o modo de raciocínio desligado nos modelos Qwen3. Os dois avaliadores especializados recebem a rubrica no formato nativo de cada um: lista de critérios negativos com resposta booleana para o HuatuoGPT-3-Grader e \emph{absolute grading} sem referência (nota de 1 a 5) para o Prometheus. Consideramos que o modelo \emph{acusou erro} quando marca ao menos um item (ou, no Prometheus, nota $\leq 3$). Como escore contínuo para a curva ROC usamos o número de itens marcados, com a nota de consistência como critério de desempate (no Prometheus, $6-\text{nota}$).
+
+\subsection{Análise estatística}
+Para cada modelo calculamos sensibilidade (perturbados sinalizados) e especificidade (originais não sinalizados) com intervalos de Wilson~\cite{Wilson_1927}, F1, AUROC com intervalo de DeLong~\cite{DeLong_1988,Hanley_1982} e a \emph{discriminação pareada} --- a proporção de laudos em que a versão perturbada recebe escore maior que a original. Também medimos a \emph{sensibilidade do tipo correto}, isto é, se o item marcado corresponde ao erro inserido. Os pares geral $\times$ especializado são comparados por McNemar exato~\cite{McNemar_1947} (acerto por item) e pelo teste de DeLong (AUROC), com correção de Bonferroni. A concordância entre modelos é medida pelo $\kappa$ de Cohen~\cite{Cohen_1960} na decisão binária e pelo $\alpha$ de Krippendorff nas notas D2--D5 dos laudos originais. A estabilidade é estimada reavaliando 50 itens com uma paráfrase do prompt. Como verificação de sanidade, um juiz aleatório e um oráculo passam pelo mesmo código e produzem AUROC de 0,52 e 1,00, respectivamente.

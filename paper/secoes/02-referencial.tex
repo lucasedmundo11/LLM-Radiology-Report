@@ -1,0 +1,18 @@
+\section{Referencial teórico e trabalhos correlatos}
+
+\subsection{Qualidade e erro em laudos radiológicos}
+\citet{Brady_2016} distingue \emph{erro} de \emph{discrepância} e classifica as falhas em perceptivas, cognitivas e de comunicação; estas últimas, que incluem erros de redação, lateralidade e omissão na conclusão, são justamente as observáveis no texto do laudo. \citet{Onder_2021} revisam vieses que levam a tais falhas. Do lado da forma, o laudo estruturado --- com seções padronizadas como indicação, técnica, achados e impressão --- melhora a completude e a comunicação com o solicitante~\cite{Schwartz_2011,ESR_2023}, e LLMs vêm sendo propostos para converter texto livre em formato estruturado~\cite{Busch_2024}.
+
+\subsection{Métricas de avaliação de laudos}
+A maioria das métricas especializadas nasceu para a \emph{geração} automática de laudos e é \emph{referenciada}. RadGraph~\cite{Jain_RadGraph_2021,Delbrouck_2024} extrai entidades e relações clínicas e mede sua sobreposição; CheXbert~\cite{Smit_CheXbert_2020} rotula 14 achados de radiografia de tórax~\cite{Irvin_CheXpert_2019}; RadCliQ~\cite{Yu_2023} combina métricas e as calibra com erros anotados por radiologistas. Mais recentemente, LLMs passaram a atuar como avaliadores: GREEN~\cite{Ostmeier_2024} conta erros clinicamente significativos em relação à referência, FineRadScore~\cite{Huang_FineRadScore_2024} avalia linha a linha com gravidade, e LLM-RadJudge~\cite{Wang_LLMRadJudge_2024} e CheXprompt~\cite{ZambranoChaves_CheXprompt_2024} usam GPT-4 como juiz. Todas pressupõem um laudo de referência; aqui, aproveitamos apenas suas taxonomias de erro.
+
+\subsection{LLM como avaliador}
+O paradigma \emph{LLM-as-a-judge} foi popularizado por G-Eval~\cite{Liu_GEval_2023} e MT-Bench~\cite{Zheng_LLMJudge_2023}. Prometheus~2~\cite{Kim_Prometheus2_2024} é um modelo aberto treinado especificamente para pontuar respostas segundo uma rubrica, e o HuatuoGPT-3-Grader~\cite{HuatuoGPT3_2026} aplica a mesma ideia ao domínio médico. A literatura também documenta vieses desses juízes~\cite{Chen_2024,Gu_2026}, limitações em tarefas de domínio especialista~\cite{Szymanski_2025} e sensibilidade a variações de prompt em laudos~\cite{Sorin_2025} --- motivos pelos quais incluímos um teste de estabilidade.
+
+\subsection{Detecção de erros em laudos com LLMs}
+O trabalho mais próximo é o de \citet{Gertz_2024}, já descrito, que estabeleceu cinco categorias de erro (omissão, inserção, ortografia, lateralidade e outros) e um desenho com laudos íntegros e laudos com erros inseridos. ReXErr~\cite{Rao_ReXErr_2024} sintetiza erros clinicamente plausíveis com LLMs, e a tarefa compartilhada MEDIQA-CORE~2026~\cite{MEDIQA_CORE_2026} tratou da avaliação de discrepâncias em laudos. Esses estudos usam modelos proprietários ou bases privadas.
+
+\subsection{LLMs abertos no domínio clínico}
+LLMs codificam conhecimento clínico~\cite{Singhal_2023}, extraem informação de notas com poucos exemplos~\cite{Agrawal_2022} e, quando adaptados, superam especialistas em sumarização clínica~\cite{Van_Veen_2024}. Entre os modelos abertos, há versões gerais (Gemma~3~\cite{Gemma_Gemma3_2025}, Phi-3~\cite{Abdin_Phi3_2024}, Qwen3~\cite{Qwen_Qwen3_2025}) e especializadas derivadas delas (MedGemma~\cite{Sellergren_MedGemma_2025}, MediPhi~\cite{Corbeil_MediPhi_2025}), o que viabiliza a comparação controlada adotada aqui.
+
+\textbf{Lacuna.} Não encontramos avaliação \emph{sem referência} de laudos humanos com LLMs abertos e executáveis localmente, sob o protocolo de \citet{Gertz_2024}. Este trabalho ocupa esse espaço.
