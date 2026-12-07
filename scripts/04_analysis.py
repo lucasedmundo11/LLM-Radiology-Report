@@ -27,6 +27,9 @@ for d in (OUT, FIG, TAB):
 
 ev = pd.read_parquet(config.OUTPUTS / "eval_set.parquet")
 res = A.load_results(config.OUTPUTS / "judge" / args.run, ev)
+base_dir = config.OUTPUTS / "judge" / "baseline"
+if base_dir.exists():  # baseline por regras (sem LLM) entra como referência em todas as tabelas
+    res = pd.concat([res, A.load_results(base_dir, ev)], ignore_index=True)
 print("itens por modelo:", res.groupby("model").size().to_dict())
 
 
@@ -43,6 +46,10 @@ save(det, "tab2_deteccao")
 bt = A.by_error_type(res)
 save(bt, "tab_tipo_erro", latex=False)
 save(A.by_modality(res), "tab_modalidade", latex=False)
+save(A.by_length(res, ev), "tab_tamanho", latex=False)
+aud = config.OUTPUTS / "analysis" / "auditoria_perturbacoes.csv"
+if aud.exists():
+    save(A.detectability_ceiling(pd.read_csv(aud)), "teto_detectabilidade", latex=False)
 save(A.pair_tests(res), "tab3_pares")
 kappa = A.agreement_table(res)
 kappa.to_csv(OUT / "tab4a_kappa.csv")

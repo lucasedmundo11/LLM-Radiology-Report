@@ -247,3 +247,28 @@ def simulated_sanity(eval_set: pd.DataFrame, seed: int = config.SEED) -> pd.Data
     res = pd.concat([rand, orac]).merge(eval_set[["item_id", "note_id", "modality", "variant", "error_type", "label"]],
                                         on="item_id")
     return detection_table(res)
+
+
+def by_length(res: pd.DataFrame, eval_set: pd.DataFrame, bins: int = 3) -> pd.DataFrame:
+    """AUROC e Se/Esp por tercil de tamanho do laudo ORIGINAL (viés de comprimento)."""
+    orig_len = eval_set[eval_set.variant == "original"].set_index("note_id").text.str.len()
+    tercil = pd.qcut(orig_len, bins, labels=[f"T{i+1}" for i in range(bins)])
+    d = res[res.parse_ok.astype(bool)].assign(tercil=lambda x: x.note_id.map(tercil))
+    rows = []
+    for (m, t), g in d.groupby(["model", "tercil"], observed=True):
+        rows.append({"model": m, "tercil": t, "n": len(g),
+                     "auroc": roc_auc_score(g.label, g.score.astype(float)) if g.label.nunique() == 2 else np.nan,
+                     "sens": g[g.label == 1].has_error.astype(bool).mean(),
+                     "spec": 1 - g[g.label == 0].has_error.astype(bool).mean()})
+    out = pd.DataFrame(rows)
+    out.attrs["limites_caracteres"] = orig_len.groupby(tercil, observed=True).agg(["min", "max"]).to_dict("index")
+    return out
+
+
+def detectability_ceiling(audit: pd.DataFrame) -> pd.DataFrame:
+    """Teto de detectabilidade por tipo de erro, a partir da auditoria das perturbações."""
+    rows = [{"error_type": "lateralidade", "detectavel": audit.side_in_findings.dropna().astype(bool).mean()},
+            {"error_type": "omissao", "detectavel": audit.omitted_supported_by_findings.dropna().astype(bool).mean()},
+            {"error_type": "insercao", "detectavel": 1.0}, {"error_type": "ortografia", "detectavel": 1.0},
+            {"error_type": "outros", "detectavel": 1.0}]
+    return pd.DataFrame(rows)

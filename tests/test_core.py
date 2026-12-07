@@ -140,3 +140,15 @@ def test_sampling_balanced():
     # determinístico
     orig2, pert2 = build_sample(el, n_per_modality=10)
     assert orig.note_id.tolist() == orig2.note_id.tolist() and pert.text.tolist() == pert2.text.tolist()
+
+
+def test_baseline_rules():
+    from collections import Counter
+    from llmrr.baseline import judge
+    vocab = Counter({w: 100 for w in "small left pleural effusion mild pulmonary edema pneumothorax".split()})
+    clean = judge(REPORT, vocab)
+    assert not clean["laterality"] and not clean["spelling"]
+    swapped = REPORT.replace("1. Small left pleural", "1. Small right pleural")
+    assert judge(swapped, vocab)["laterality"]
+    typo = REPORT.replace("2. Mild pulmonary edema", "2. Mild pulmonary edmea")
+    assert judge(typo, vocab)["spelling"]
