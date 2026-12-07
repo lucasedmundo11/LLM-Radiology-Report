@@ -97,7 +97,9 @@ O critério de validade é a **detecção de erros conhecidos**; não há "nota 
 4. **Estabilidade (proxy de confiabilidade)**: rodar de novo 50 laudos com uma paráfrase do prompt (cf. Sorin et al., 2025) e medir κ de teste-reteste.
 5. **Validade convergente**: correlação de Spearman entre as notas do LLM (D1/D4) e as métricas determinísticas.
 6. **Exploratório: erros reais.** Laudos que receberam adendo (25.735 no detail) muitas vezes corrigem erros. Comparamos as notas do LLM em laudos com e sem adendo, num teste de grupos conhecidos (Mann-Whitney).
-7. **Custo**: segundos por laudo e memória por modelo.
+7. **Custo**: segundos por laudo (mediana) e memória por modelo.
+8. **Referências de piso e teto**: um *baseline* por regras lexicais, sem LLM (`src/llmrr/baseline.py`), dá o piso a ser superado (AUROC 0,61). A auditoria automática das perturbações (`02b_audit_perturbations.py`) dá o teto de detectabilidade por tipo: lateralidade 0,95 e omissão 0,83 — nos demais o erro é visível por construção.
+9. **Viés por tamanho**: AUROC por tercil do tamanho do laudo original.
 
 ### Limitações já previstas
 - Sem padrão-ouro humano: o estudo mede a detecção de erros *sintéticos*, que podem ser mais fáceis que os reais (mitigado pela análise de adendos).

@@ -211,8 +211,10 @@ def convergent_validity(res: pd.DataFrame, metrics: pd.DataFrame) -> pd.DataFram
 
 
 def cost_table(res: pd.DataFrame) -> pd.DataFrame:
-    return res.groupby("model").agg(s_per_report=("wall_seconds", "mean"), out_tokens=("output_tokens", "mean"),
-                                    prompt_tokens=("prompt_tokens", "mean")).reset_index()
+    # mediana: robusta a pausas do sistema (ex.: suspensão da máquina inflando o tempo de parede de 1–2 itens)
+    return res.groupby("model").agg(s_per_report=("wall_seconds", "median"), gen_s=("gen_seconds", "median"),
+                                    out_tokens=("output_tokens", "median"),
+                                    prompt_tokens=("prompt_tokens", "median")).reset_index()
 
 
 def power_table() -> pd.DataFrame:

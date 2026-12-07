@@ -31,6 +31,8 @@
 | 7–8B (Qwen3, Huatuo, Prometheus) | ~5 GB | ~5 s (medido) | ~50 min |
 | **Total 7 modelos** | | | **≈ 4,5 h** (+ ~45 min do teste de estabilidade) |
 
+**Medido na execução principal (prompt v2, 600 avaliações, mediana s/laudo):** HuatuoGPT-3-Grader 1,55 (só 12 tokens de saída) · Gemma3-4B 2,67 · MedGemma 2,88 · Phi-3.5 3,34 · MediPhi 3,46 · Qwen3-8B 4,29 · Prometheus 6,66. Total ≈ 4,1 h de GPU. A máquina suspendeu às 09:50 de 07/12 (bateria em 1%) durante o teste de estabilidade; isso inflou o tempo de parede de 2 itens do Qwen3, motivo pelo qual a tabela de custo usa a **mediana**. Lição: rodar ligado à tomada (`caffeinate -i` não impede a suspensão por bateria crítica).
+
 → A execução principal cabe numa noite **localmente**. O notebook do Colab reproduz o pipeline (vLLM na GPU) e, por padrão, roda um subconjunto para quem não tiver tempo de GPU.
 
 ## Ferramentas (todas abertas)
