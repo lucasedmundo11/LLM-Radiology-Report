@@ -110,7 +110,16 @@ def inject_omission(text: str, rng: random.Random) -> Perturbation | None:
     while end < len(text) and text[end] in " \t\r\n" and end < nxt:
         end += 1
     before = text[a:end]
-    return Perturbation("omissao", "remove_principal", before, "", a, _replace(text, a, end, ""))
+    new = _replace(text, a, end, "")
+    # renumera os itens seguintes ("1., 3." → "1., 2."): a lacuna seria uma pista superficial do erro
+    if _ITEM.match(text, a):
+        sp = _impression(new)
+        if sp is not None:
+            s, e = sp
+            k = iter(range(1, 1000))
+            body = re.sub(r"(?m)^([ \t]*)\d+([.)][ \t]+)", lambda m: f"{m.group(1)}{next(k)}{m.group(2)}", new[s:e])
+            new = new[:s] + body + new[e:]
+    return Perturbation("omissao", "remove_principal", before, "", a, new)
 
 
 # --------------------------------------------------------------------------- 2. inserção

@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # dispensa instalação do pacote
 import argparse
+import dataclasses
 
 import pandas as pd
 
@@ -26,6 +27,8 @@ ap.add_argument("--out", default=None)
 ap.add_argument("--backend", default="ollama", choices=["ollama", "vllm"])
 ap.add_argument("--quantization", default=None, help="vLLM: ex. 'bitsandbytes' em GPU T4 (16 GB)")
 ap.add_argument("--dtype", default="auto", help="vLLM: 'float16' em GPU T4 (sem bf16)")
+ap.add_argument("--template", default=None, choices=["generic", "huatuo", "prometheus"],
+                help="sobrescreve o template do modelo (experimento de troca de prompt, H2)")
 args = ap.parse_args()
 
 ev = pd.read_parquet(config.OUTPUTS / "eval_set.parquet")
@@ -44,6 +47,8 @@ items = ev[["item_id", "text"]].to_dict("records")
 models = config.MODELS if args.model == "all" else [config.MODEL_BY_KEY[args.model]]
 tag = args.out or (f"smoke{args.subset}_{args.variant}" if args.subset else args.variant)
 for spec in models:
+    if args.template:
+        spec = dataclasses.replace(spec, template=args.template)
     if args.backend == "ollama":
         backend = OllamaBackend()
     else:  # Colab: um modelo por processo (chame o script uma vez por modelo)

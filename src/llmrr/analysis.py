@@ -274,3 +274,109 @@ def detectability_ceiling(audit: pd.DataFrame) -> pd.DataFrame:
             {"error_type": "insercao", "detectavel": 1.0}, {"error_type": "ortografia", "detectavel": 1.0},
             {"error_type": "outros", "detectavel": 1.0}]
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------- robustez (análise adversarial, docs/06)
+
+FUNCTIONAL_LLMS = ["huatuo-grader-8b", "gemma3-4b", "phi3.5-mini", "mediphi-clinical", "qwen3-8b"]
+
+
+def add_ensemble(res: pd.DataFrame, members=FUNCTIONAL_LLMS, name: str = "ensemble-5") -> pd.DataFrame:
+    """Juiz combinado: score = média dos ranks percentuais dos membros; has_error = voto da maioria.
+    Membros fixados a priori (LLMs com AUROC > baseline); MedGemma e Prometheus ficam de fora por estarem no acaso."""
+    ok = res[res.parse_ok.astype(bool) & res.model.isin(members)]
+    sc = ok.pivot_table(index="item_id", columns="model", values="score", aggfunc="first").dropna()
+    he = ok.pivot_table(index="item_id", columns="model", values="has_error", aggfunc="first").loc[sc.index]
+    meta = res.drop_duplicates("item_id").set_index("item_id").loc[sc.index,
+                                                                   ["note_id", "modality", "variant", "error_type", "label"]]
+    ens = meta.assign(model=name, score=sc.rank(pct=True).mean(axis=1),
+                      has_error=he.astype(float).sum(axis=1) > len(members) / 2, parse_ok=True).reset_index()
+    return pd.concat([res, ens], ignore_index=True)
+
+
+def cluster_bootstrap_auc(res: pd.DataFrame, B: int = 1000, seed: int = config.SEED) -> pd.DataFrame:
+    """IC95% do AUROC reamostrando LAUDOS (cada laudo contribui com o original e o perturbado),
+    respeitando a dependência do desenho pareado que o DeLong ignora."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for m, g in res[res.parse_ok.astype(bool)].groupby("model", sort=False):
+        by = {n: x for n, x in g.groupby("note_id")}
+        notes = np.array(list(by))
+        y_n = [by[n].label.values for n in notes]
+        s_n = [by[n].score.astype(float).values for n in notes]
+        boots = []
+        for _ in range(B):
+            ix = rng.integers(0, len(notes), len(notes))
+            y, s = np.concatenate([y_n[i] for i in ix]), np.concatenate([s_n[i] for i in ix])
+            if len(set(y)) == 2:
+                boots.append(roc_auc_score(y, s))
+        rows.append({"model": m, "auroc": roc_auc_score(g.label, g.score.astype(float)),
+                     "boot_lo": np.percentile(boots, 2.5), "boot_hi": np.percentile(boots, 97.5)})
+    return pd.DataFrame(rows)
+
+
+def sens_at_spec(res: pd.DataFrame, target: float = 0.90) -> pd.DataFrame:
+    """Se no limiar mais baixo que garante Esp ≥ alvo (ponto de operação comparável entre modelos)."""
+    rows = []
+    for m, g in res[res.parse_ok.astype(bool)].groupby("model", sort=False):
+        neg, pos = g[g.label == 0].score.astype(float), g[g.label == 1].score.astype(float)
+        cands = np.unique(np.concatenate([neg.values, [neg.max() + 1]]))
+        thr = next(t for t in cands if (neg <= t).mean() >= target)  # flag = score > thr
+        rows.append({"model": m, "thr": thr, "spec": (neg <= thr).mean(), "sens": (pos > thr).mean(),
+                     "n_niveis_score": g.score.nunique()})
+    return pd.DataFrame(rows)
+
+
+def sensitivity_checks(res: pd.DataFrame, smoke_notes: set[str]) -> pd.DataFrame:
+    """AUROC completo vs. sem os laudos usados no ajuste do prompt (smoke) vs. ITT (falha de parse = sem erro)."""
+    rows = []
+    for m, g in res.groupby("model", sort=False):
+        ok = g[g.parse_ok.astype(bool)]
+        ns = ok[~ok.note_id.isin(smoke_notes)]
+        itt = g.has_error.where(g.parse_ok.astype(bool), False).astype(bool)
+        rows.append({"model": m, "auroc": roc_auc_score(ok.label, ok.score.astype(float)),
+                     "auroc_sem_smoke": roc_auc_score(ns.label, ns.score.astype(float)), "n_sem_smoke": len(ns),
+                     "sens_itt": itt[g.label == 1].mean(), "spec_itt": 1 - itt[g.label == 0].mean()})
+    return pd.DataFrame(rows)
+
+
+def krippendorff_table(res: pd.DataFrame, scores=None) -> pd.DataFrame:
+    """α ordinal nas notas 1–5 dos originais: todos os modelos que emitem notas vs. sem avaliadores constantes."""
+    scores = scores or ["consistency", "answers_indication", "language", "impression_quality"]
+    d = res[res.parse_ok.astype(bool) & (res.label == 0)]
+    rows = []
+    for s in scores:
+        has = d[d[s].notna()]
+        raters = sorted(has.model.unique())
+        varying = [m for m in raters if has[has.model == m][s].nunique() > 1]
+        rows.append({"nota": s, "alpha_todos": krippendorff_alpha(res[res.model.isin(raters)], s), "avaliadores": ", ".join(raters),
+                     "alpha_sem_constantes": krippendorff_alpha(res[res.model.isin(varying)], s),
+                     "excluidos": ", ".join(sorted(set(raters) - set(varying)))})
+    return pd.DataFrame(rows)
+
+
+def swap_table(res_main: pd.DataFrame, res_swap: pd.DataFrame) -> pd.DataFrame:
+    """Troca de prompt (H2): mesmo modelo com template nativo vs. trocado; e Qwen3 × Huatuo no MESMO template."""
+    def g(r, m):
+        x = r[(r.model == m) & r.parse_ok.astype(bool)].set_index("item_id")
+        return x
+    cells = {("qwen3-8b", "generic"): g(res_main, "qwen3-8b"), ("huatuo-grader-8b", "huatuo"): g(res_main, "huatuo-grader-8b"),
+             ("qwen3-8b", "huatuo"): g(res_swap, "qwen3-8b"), ("huatuo-grader-8b", "generic"): g(res_swap, "huatuo-grader-8b")}
+    rows = []
+    comps = [("mesmo template genérico", ("qwen3-8b", "generic"), ("huatuo-grader-8b", "generic")),
+             ("mesmo template Huatuo", ("qwen3-8b", "huatuo"), ("huatuo-grader-8b", "huatuo")),
+             ("Qwen3: genérico → Huatuo", ("qwen3-8b", "generic"), ("qwen3-8b", "huatuo")),
+             ("Huatuo: Huatuo → genérico", ("huatuo-grader-8b", "huatuo"), ("huatuo-grader-8b", "generic"))]
+    for name, a, b in comps:
+        A_, B_ = cells[a], cells[b]
+        if A_.empty or B_.empty:
+            continue
+        ids = A_.index.intersection(B_.index)
+        y = A_.loc[ids].label.values
+        auc_a, auc_b = roc_auc_score(y, A_.loc[ids].score.astype(float)), roc_auc_score(y, B_.loc[ids].score.astype(float))
+        d, p = delong_test(y, A_.loc[ids].score.astype(float).values, B_.loc[ids].score.astype(float).values)
+        rows.append({"comparacao": name, "A": "/".join(a), "B": "/".join(b), "n": len(ids),
+                     "auroc_A": auc_a, "auroc_B": auc_b, "delta_B_menos_A": d, "p_delong": p,
+                     "sens_A": A_.loc[ids][y == 1].has_error.astype(bool).mean(), "sens_B": B_.loc[ids][y == 1].has_error.astype(bool).mean(),
+                     "spec_A": 1 - A_.loc[ids][y == 0].has_error.astype(bool).mean(), "spec_B": 1 - B_.loc[ids][y == 0].has_error.astype(bool).mean()})
+    return pd.DataFrame(rows)

@@ -85,7 +85,9 @@ def test_omission_skips_negative_units():
            "2. Large right pleural effusion.\n3. Dr. ___ was notified.\n")
     p = inject("omissao", rep, random.Random(0))
     assert "effusion" in p.before and "pneumothorax" not in p.before
-    only_neg = "FINDINGS: ok.\n\nIMPRESSION: No acute process. No fracture.\n"
+    # renumeração: sem lacuna "1., 3." após remover o item 2
+    assert "1. No pneumothorax." in p.text and "2. Dr. ___" in p.text and "3." not in p.text.split("IMPRESSION:")[1]
+    only_neg ="FINDINGS: ok.\n\nIMPRESSION: No acute process. No fracture.\n"
     assert inject("omissao", only_neg, random.Random(0)) is None
 
 
@@ -152,3 +154,28 @@ def test_baseline_rules():
     assert judge(swapped, vocab)["laterality"]
     typo = REPORT.replace("2. Mild pulmonary edema", "2. Mild pulmonary edmea")
     assert judge(typo, vocab)["spelling"]
+
+
+def _fake_res(models=("a", "b"), n=40, seed=0):
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    rows = []
+    for m in models:
+        for i in range(n):
+            for v, lab in (("original", 0), ("perturbado", 1)):
+                s = float(rng.integers(0, 3) + lab * rng.integers(0, 3))
+                rows.append({"model": m, "item_id": f"n{i}::{v}", "note_id": f"n{i}", "variant": v, "label": lab,
+                             "modality": "TC", "error_type": None if lab == 0 else "insercao",
+                             "score": s, "has_error": s > 0, "parse_ok": True})
+    return pd.DataFrame(rows)
+
+
+def test_robustness_helpers():
+    from llmrr import analysis as A
+    res = _fake_res(models=("a", "b", "c"))
+    ens = A.add_ensemble(res, members=["a", "b", "c"], name="ens")
+    assert (ens.model == "ens").sum() == 80 and ens[ens.model == "ens"].score.between(0, 1).all()
+    s = A.sens_at_spec(res, 0.9)
+    assert (s.spec >= 0.9).all()
+    b = A.cluster_bootstrap_auc(res, B=50)
+    assert (b.boot_lo <= b.auroc).all() and (b.auroc <= b.boot_hi).all()

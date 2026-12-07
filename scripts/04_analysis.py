@@ -1,6 +1,6 @@
 """Etapa 4 — tabelas e figuras do artigo a partir dos resultados do juiz.
 
-uso: python scripts/04_analysis.py [--run v1] [--stability v1_paraphrase]
+uso: python scripts/04_analysis.py [--run v2] [--stability v2_paraphrase] [--swap swap_v2]
 saídas: outputs/analysis/*.csv, paper/figs/*.pdf, paper/tabelas/*.tex
 """
 import sys
@@ -15,8 +15,9 @@ from llmrr import analysis as A
 from llmrr import config, plots
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--run", default="v1")
-ap.add_argument("--stability", default="v1_paraphrase")
+ap.add_argument("--run", default="v2")
+ap.add_argument("--stability", default="v2_paraphrase")
+ap.add_argument("--swap", default="swap_v2", help="diretório do experimento de troca de prompt (H2)")
 args = ap.parse_args()
 
 OUT = config.OUTPUTS / "analysis"
@@ -30,6 +31,7 @@ res = A.load_results(config.OUTPUTS / "judge" / args.run, ev)
 base_dir = config.OUTPUTS / "judge" / "baseline"
 if base_dir.exists():  # baseline por regras (sem LLM) entra como referência em todas as tabelas
     res = pd.concat([res, A.load_results(base_dir, ev)], ignore_index=True)
+res = A.add_ensemble(res)  # juiz combinado (média de ranks dos 5 LLMs funcionais; voto da maioria)
 print("itens por modelo:", res.groupby("model").size().to_dict())
 
 
@@ -54,9 +56,7 @@ save(A.pair_tests(res), "tab3_pares")
 kappa = A.agreement_table(res)
 kappa.to_csv(OUT / "tab4a_kappa.csv")
 print("\n== kappa\n", kappa.round(2))
-alpha = {s: A.krippendorff_alpha(res, s) for s in ["consistency", "answers_indication", "language", "impression_quality"]}
-print("\nKrippendorff α (originais, modelos genéricos):", {k: round(v, 3) for k, v in alpha.items()})
-pd.Series(alpha, name="alpha").to_csv(OUT / "tab4c_krippendorff.csv")
+save(A.krippendorff_table(res), "tab4c_krippendorff", latex=False)
 save(A.cost_table(res), "tab5_custo")
 save(A.simulated_sanity(ev)[["model", "sens", "spec", "auroc"]], "sanidade", latex=False)
 met_path = config.OUTPUTS / "metrics.parquet"
@@ -66,6 +66,17 @@ if met_path.exists():
 stab_dir = config.OUTPUTS / "judge" / args.stability
 if stab_dir.exists() and any(stab_dir.glob("*.jsonl")):
     save(A.stability_table(res, A.load_results(stab_dir, ev)), "tab4b_estabilidade")
+
+# --- robustez (docs/06-analise-adversarial.md)
+save(A.cluster_bootstrap_auc(res), "rob_bootstrap_laudo", latex=False)
+save(A.sens_at_spec(res, 0.90), "rob_sens_esp90", latex=False)
+smoke = set()
+for f in (config.OUTPUTS / "judge").glob("smoke*/*.jsonl"):
+    smoke |= set(pd.read_json(f, lines=True).item_id.str.split("::").str[0])
+save(A.sensitivity_checks(res, smoke), "rob_sensibilidade", latex=False)
+swap_dir = config.OUTPUTS / "judge" / args.swap
+if swap_dir.exists() and any(swap_dir.glob("*.jsonl")):
+    save(A.swap_table(res, A.load_results(swap_dir, ev)), "rob_troca_prompt", latex=False)
 
 plots.forest_auroc(det, FIG / "fig_auroc.pdf")
 plots.heatmap_error_types(bt, FIG / "fig_sens_tipo.pdf", "sens")
