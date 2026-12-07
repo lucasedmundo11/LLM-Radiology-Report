@@ -39,4 +39,5 @@ Objetivo: procurar inconsistências e ameaças à validade antes de escrever o a
 | B4 adendos × tamanho | pareamento modalidade × tercil, 250/grupo, + logística ajustada | diferença de tamanho não significativa (p = 0,29); efeito do adendo não significativo (p = 0,085; OR ajustado 1,37, p = 0,17) |
 | B5 rótulo Krippendorff | `krippendorff_table` lista avaliadores e exclui constantes | corrigido; α ≤ 0,13 |
 | C ensemble / bootstrap / sensibilidade | `add_ensemble`, `cluster_bootstrap_auc`, `sensitivity_checks` | Ensemble AUROC 0,81 [0,78–0,85] (exploratório); bootstrap ≈ DeLong; smoke/ITT sem efeito |
+
 Pendente: teste real do notebook no Colab (backend vLLM) — depende do usuário.
