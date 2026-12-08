@@ -21,8 +21,8 @@ def f(x, d=2):
     return "--" if pd.isna(x) else f"{x:.{d}f}".replace(".", ",")
 
 
-def p(x):
-    return "$<$0,001" if x < 0.001 else f(x, 3)
+def p(x):  # precisão compatível com o teste: 3 casas só abaixo de 0,01
+    return "$<$0,001" if x < 0.001 else f(x, 3) if x < 0.01 else f(x, 2)
 
 
 def sg(x):
