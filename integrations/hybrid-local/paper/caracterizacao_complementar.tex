@@ -1,0 +1,78 @@
+\section{Caracterização complementar da qualidade textual dos dados}
+\label{sec:caracterizacao-complementar}
+
+Antes de perguntar quão bem um LLM detecta alterações, interessa entender
+quais propriedades dos dados podem ser avaliadas e quais ficam sem medida.
+O estudo original já caracteriza estrutura e linguagem por métricas
+determinísticas; esta adição amplia essa perspectiva com uma rubrica híbrida
+por nota e a cobertura de uma comparação textual. Seu objetivo é descrever
+os dados e tornar visíveis as limitações da mensuração, não antecipar
+o ranking dos sete modelos.
+
+\subsection{Recorte e procedimento}
+Analisamos um prefixo consecutivo de 18.875 notas de 2.098 pacientes de uma
+extração local de 500 mil notas do MIMIC-IV-Note. Os agregados vêm de execução
+local anterior, congelada em 07/12/2026 e registrada por hashes; não houve
+nova inferência para esta adição. O prefixo não é uma amostra aleatória,
+inclui notas repetidas por paciente e não é o conjunto pareado do benchmark.
+A sobreposição entre extratos não foi verificada e suas contagens não
+devem ser somadas. Os resultados originais do benchmark são preservados
+conforme a revisão documentada de Silva \cite{lucas2026}, sem recálculo
+de AUROC, intervalos ou testes a partir de predições individuais.
+
+Um avaliador local combina Qwen2.5-1.5B quantizado em Q4\_K\_M
+\cite{qwengguf}, via llama.cpp \cite{llamacpp}, com regras explícitas de
+seções e conflitos textuais. A rubrica pontua completude, consistência
+interna, clareza e conclusão em 0, 1, 2 ou nulo, registrando se a nota final
+veio de regra ou LLM. Notas abaixo de 2 exigem justificativa e evidência
+literal verificada no texto; isso não garante interpretação correta.
+A classe é ruim se há algum zero, regular se não há zeros ou nulos e há
+algum 1, e boa se todos são 2. Nulos sem defeito explícito suficiente
+produzem abstenção; falhas permanecem no denominador de cobertura.
+
+Como medida complementar, o modelo reconstrói uma impressão recebendo
+somente os achados, sem consultar a impressão médica. Depois, um comparador
+lexical, não outro LLM, verifica conceitos, anatomia, lateralidade e negação.
+Compatibilidade lexical não equivale a concordância clínica nem a diagnóstico
+independente das imagens. A execução é retomável por nota; detalhes técnicos
+e histórico dos testes ficam na documentação do módulo.
+
+\subsection{Indicadores observados e implicações}
+\input{real_cutoff_table}
+Das 18.875 notas, 12.326 foram classificadas como boas, 6.429 como ruins
+e 120 ficaram não classificáveis; nenhuma recebeu regular.
+A cobertura de classe é 99,36\% (18.755/18.875), não acurácia.
+Entre as classificadas como ruins, 5.952/6.429 (92,58\%) tiveram completude
+zero. Nesse critério, 18.308 notas finais vieram das regras, 466 do LLM
+e 101 ficaram sem avaliação. Isso sugere investigar tanto conteúdo ausente
+quanto formatos não reconhecidos pelo parser, sem interpretar automaticamente
+uma classe ruim como erro clínico.
+
+A comparação lexical foi avaliável em 2.095/18.875 notas (11,10\%):
+621 concordantes, 1.266 parcialmente concordantes e 208 discordantes.
+Houve 9.235 não avaliáveis pelo comparador e 7.545 sem comparação,
+incluindo 5.319 por achados ausentes ou ambíguos, 1.191 por impressão ausente
+e 1.035 por geração inválida. Portanto, as proporções dos casos avaliáveis
+não podem ser generalizadas a todo o recorte.
+
+O próprio híbrido foi examinado em um teste separado de 15 textos
+inteiramente fictícios: Qwen2.5-1.5B com regras acertou 14/15, com uma
+abstenção, e 7B com regras, 12/15; sem regras, 3/15 e 9/15.
+Essa evidência técnica não estima acurácia nas notas reais e não integra
+o ranking dos sete LLMs, cujas tarefas e escalas são diferentes.
+
+Foi preparada uma revisão de 100 pacientes distintos, com uma nota por
+paciente, mas nenhuma anotação humana foi concluída. A interpretação atual
+é descritiva: não mede saúde, prevalência ou erro médico. Notas, identificadores
+e respostas individuais permanecem privados, sujeitos à DUA \cite{policy}.
+Licenças de pesos variam; Colab/vLLM não foi validado nesta contribuição.
+
+Esses achados acrescentam contexto ao estudo original: disponibilidade de
+uma classificação não é garantia de qualidade, e a estrutura dos dados
+influencia o que pode ser medido. Passamos a seguir ao desenho controlado
+original, que investiga a capacidade discriminativa dos modelos em
+300 originais e 300 cópias alteradas, pareados por laudo-base de 300 pacientes.
+Os sete modelos não foram aplicados ao recorte local; sua AUROC não valida
+diretamente os indicadores acima. A ordem de apresentação não implica
+que esse recorte tenha sido usado para selecionar a amostra ou os modelos
+do benchmark, nem permite comparar eficiência entre hardwares distintos.

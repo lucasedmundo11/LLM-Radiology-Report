@@ -19,18 +19,31 @@ trabalho de Lucas Edmundo Mello Silva.
 
 ## Como as partes se complementam
 
-O artigo segue uma pergunta única: **como caracterizar a qualidade textual
-dos dados sem tomar a saída automática como verdade?** Para respondê-la,
-apresenta primeiro os indicadores nos dados e depois evidências sobre o
-desempenho e os limites dos instrumentos que os produzem.
+### Estratégia editorial atual: preservar o artigo original e acrescentar contexto
 
-| Ordem científica | Questão | Evidência e papel |
+O artigo do Lucas é a base, não metade de um texto reescrito. A versão
+`paper/integrado.tex` inclui diretamente as seções originais do checkout,
+preservando título, introdução, referencial, metodologia, resultados, discussão,
+conclusão, tabelas, figuras e declaração de IA. Os resumos conservam o texto
+original com uma frase adicional em cada língua. Há apenas parágrafos de
+ligação na introdução/conclusão, a declaração específica local e uma nova seção
+`paper/caracterizacao_complementar.tex` antes da metodologia original.
+Autoria e instituição da versão proposta continuam como placeholders.
+
+A justificativa da adição é **entender a qualidade textual dos dados antes de
+interpretar o desempenho dos avaliadores**. O original já contém métricas
+determinísticas de estrutura/linguagem; a adição amplia essa leitura com
+rubrica por nota, cobertura, abstenções e limites do comparador lexical.
+Não refaz nem substitui a caracterização original ou o benchmark.
+
+| Papel no artigo | Questão | Evidência e papel |
 |---|---|---|
-| Metodologia 1: qualidade textual dos dados | Quais propriedades e lacunas de avaliação aparecem nos documentos reais? | Híbrido Qwen 1.5B + regras em 18.875 notas de 2.098 pacientes; critérios, classes, cobertura e falhas. Revisão humana de 100 pacientes preparada, sem anotações. |
-| Metodologia 2: desempenho dos avaliadores | Como os instrumentos respondem a alterações conhecidas? | Teste separado de 15 textos fictícios do híbrido e benchmark reportado de sete LLMs em 300 originais + 300 cópias alteradas pareadas. Conjuntos e escalas distintos, sem ranking conjunto. |
+| Adição anterior aos testes: qualidade textual dos dados | Quais propriedades e lacunas de avaliação aparecem nos documentos reais? | Híbrido Qwen 1.5B + regras em 18.875 notas de 2.098 pacientes; critérios, classes, cobertura e falhas. Revisão humana de 100 pacientes preparada, sem anotações. O teste fictício local é evidência técnica separada. |
+| Núcleo original preservado: capacidade dos LLMs | Como os avaliadores respondem a alterações conhecidas? | Sete LLMs em 300 originais + 300 cópias alteradas pareadas, com resultados reportados na revisão fixa. Não é o mesmo conjunto da adição. |
 
-A segunda metodologia contextualiza a primeira, mas **não valida diretamente
-os indicadores reais**. Os sete LLMs não avaliaram o recorte de 18.875 notas.
+O benchmark **não valida diretamente os indicadores reais**.
+Os sete LLMs não avaliaram o recorte de 18.875 notas, e a adição não foi uma
+etapa de seleção dos documentos ou modelos daquele experimento.
 Não houve fluxo experimental sequencial comum; a ordem é da argumentação
 científica. O teste fictício é evidência separada sobre o próprio híbrido.
 Desempenho discriminativo (AUROC, sensibilidade/especificidade) não é eficiência
@@ -39,7 +52,7 @@ benchmark de eficiência.
 
 Para rastrear a origem, os registros históricos abaixo mantêm os rótulos
 **A = benchmark do Lucas** e **B = execução local**. Eles não representam a
-ordem do artigo revisado, que apresenta a caracterização local primeiro.
+ordem do artigo complementar, que insere a caracterização local antes dos testes.
 Os motores e a persistência permanecem independentes: SQLite por nota no
 módulo local, JSONL por item no projeto original.
 

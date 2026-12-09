@@ -33,14 +33,15 @@ Nenhum dado foi baixado do Drive.
 
 ## Entregas
 
-**Artigo integrado com Lucas:** `paper/integrado.pdf` e `paper/integrado.tex`
-apresentam primeiro a caracterização da qualidade textual dos dados locais
-e depois o desempenho dos avaliadores nos testes controlados: o teste fictício
-do híbrido e o benchmark pareado de sete modelos do colaborador.
-A segunda metodologia contextualiza limites dos instrumentos, mas não valida
-diretamente os indicadores reais; os sete LLMs não avaliaram esse recorte.
-Não se somam amostras nem se confundem AUROC, cobertura e eficiência
-computacional. O artigo anterior permanece
+**Artigo do Lucas com adição complementar:** `paper/integrado.pdf` e
+`paper/integrado.tex` mantêm o título e reutilizam as seções originais,
+incluindo metodologia, resultados e conclusão, sem reescrevê-las.
+A contribuição local entra em uma seção de caracterização da qualidade textual
+dos dados antes dos testes dos LLMs, com pequenas adições de ligação e aos
+resumos. O objetivo é contextualizar estrutura e cobertura dos indicadores,
+não transformar o recorte local na entrada ou validação do benchmark.
+Os sete LLMs não avaliaram esse recorte. Não se somam amostras nem se confundem
+AUROC, cobertura e eficiência computacional. O artigo local anterior permanece
 em `paper/main.pdf`. A integração científica/documental está descrita em
 `docs/INTEGRACAO_LUCAS.md`; não foi feita nova inferência combinada nem merge
 dos motores. O adaptador `scripts/import_lucas_aggregates.py` registra a revisão,

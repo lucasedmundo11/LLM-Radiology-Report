@@ -1,413 +1,68 @@
 \documentclass[12pt]{article}
-\usepackage{sbc-template}
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage[brazil]{babel}
-\usepackage{graphicx,url,amsmath}
-\sloppy
 
-\title{Qualidade textual de laudos radiológicos com LLMs locais:\\
-caracterização dos dados e desempenho dos avaliadores}
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\sloppy
+\providecommand{\citet}[1]{\cite{#1}}
+\makeatletter
+\def\input@path{{../../../paper/}}
+\makeatother
+\graphicspath{{../../../paper/}}
+
+\title{Avaliação sem referência da qualidade de laudos radiológicos\\com modelos de linguagem abertos}
 \author{Autores a confirmar\inst{1}}
 \address{Instituição e identificação dos autores a confirmar}
 
 \begin{document}
 \maketitle
 
-\begin{abstract}
-Characterizing radiology report quality requires examining both documents and
-evaluators. First, a local hybrid system combines rules and language model
-assessment to characterize 18,875 reports from 2,098 patients. Classification
-coverage is 99.36\%, but assessable lexical comparison with physician impressions
-covers 11.10\%; structural criteria dominate poor classifications.
-Second, we examine evaluator performance in a separate 15-item fictional test
-of the hybrid and a reported paired benchmark of seven models on 300 originals
-and 300 altered copies. The benchmark reports AUROC of 0.75 for Huatuo and 0.81
-for a post-hoc ensemble. Controlled tests contextualize instrument limitations,
-not the accuracy of real-data indicators: datasets and tasks differ, and the
-seven models were not applied to that corpus. Human review of 100 patients
-remains pending. The contribution is an auditable characterization of textual
-quality, not clinical validation.
-\end{abstract}
+\input{resumo_complementar}
+\input{secoes/01-introducao}
 
-\begin{resumo}
-Caracterizar a qualidade de laudos exige examinar documentos e avaliadores.
-Primeiro, um sistema híbrido local combina regras e LLM para caracterizar
-18.875 notas de 2.098 pacientes. A cobertura de classificação é 99,36\%,
-mas a comparação lexical avaliável com a impressão médica cobre 11,10\%;
-critérios estruturais predominam nas classificações ruins.
-Segundo, examinamos o desempenho dos avaliadores em um teste separado de
-15 textos fictícios do híbrido e em um benchmark reportado de sete modelos
-sobre 300 originais e 300 cópias alteradas. Este reporta AUROC de 0,75 para
-Huatuo e 0,81 para ensemble pós-hoc. Os testes contextualizam limites dos
-instrumentos, não a acurácia dos indicadores reais: conjuntos e tarefas
-diferem, e os sete modelos não foram aplicados ao corpus. A revisão humana
-de 100 pacientes permanece pendente. A contribuição é uma caracterização
-auditável da qualidade textual, não validação clínica.
-\end{resumo}
+Como adição ao estudo, introduzimos uma caracterização exploratória da
+qualidade textual dos dados antes da apresentação dos testes de capacidade
+dos LLMs. A motivação é distinguir propriedades observadas nos documentos
+dos limites do instrumento que os avalia: estrutura não reconhecida pode
+parecer ausência de conteúdo, e uma classificação disponível não garante
+correção. A Seção~\ref{sec:caracterizacao-complementar} acrescenta essa leitura
+em um recorte local independente; a metodologia e os resultados do benchmark
+original são mantidos nas seções seguintes. Trata-se de uma ordem de
+interpretação, não de uma seleção ou execução experimental compartilhada.
 
-\section{Introdução}
-Laudos radiológicos são dados textuais que comunicam achados e interpretações.
-Sua utilidade depende, entre outros aspectos, de completude, consistência
-interna, clareza e presença de uma conclusão informativa. Em grandes coleções,
-caracterizar essas propriedades manualmente é custoso. O MIMIC-IV-Note 2.2,
-por exemplo, contém 2.321.355 notas radiológicas de 237.427 pacientes
-\cite{mimicnote}. O volume motiva indicadores automatizados, mas uma classe
-produzida por um sistema não constitui, por si só, evidência de qualidade
-do documento: pode refletir também as regras, o vocabulário e as falhas
-do próprio avaliador.
+\input{secoes/02-referencial}
+\input{caracterizacao_complementar}
+\input{secoes/03-metodologia}
+\input{secoes/04-resultados}
+\input{secoes/05-conclusao}
 
-Essa dependência justifica duas metodologias complementares. A primeira
-pergunta \textbf{quais propriedades de qualidade textual e lacunas de
-avaliação aparecem nos dados reais}. A segunda pergunta \textbf{como os
-avaliadores respondem a alterações conhecidas em testes controlados}.
-A caracterização descreve os dados pela lente de um instrumento; os testes
-expõem capacidades e limites dessa lente. Assim, estudar o desempenho dos
-modelos é necessário para contextualizar os indicadores, em vez de tomar
-suas saídas como rótulos humanos.
+A caracterização complementar acrescenta que, antes de interpretar o
+desempenho dos avaliadores, é necessário conhecer a estrutura dos dados e
+a cobertura efetiva dos critérios. No recorte local, a dependência de
+regras estruturais e a comparação lexical avaliável em apenas 11,10\%
+orientam a revisão humana pendente; não estimam acurácia clínica nem
+alteram as conclusões do benchmark pareado.
 
-Nosso objetivo é articular essas duas questões em uma análise auditável.
-Primeiro, apresentamos a aplicação de um avaliador híbrido local a um recorte
-de 18.875 notas, com notas por critério, evidências, abstenções e cobertura.
-Depois, examinamos um teste fictício separado desse híbrido e os resultados
-reportados por Silva \cite{lucas2026} para sete avaliadores em laudos com
-alterações artificiais pareadas. A injeção controlada, também estudada por
-Gertz e colaboradores \cite{gertz2024}, permite investigar discriminação
-quando a alteração é conhecida.
+\input{secoes/06-declaracao-ia}
 
-A ordem é argumentativa, não uma sequência experimental comum: os estudos
-foram desenvolvidos separadamente, e os sete modelos não julgaram o recorte
-de 18.875 notas. O teste fictício fornece evidência sobre o próprio híbrido;
-o benchmark pareado amplia a discussão de desempenho, sem calibrar ou validar
-diretamente as classificações reais. Não somamos coortes nem comparamos
-AUROC, acertos fictícios e cobertura como uma métrica única.
-
-O escopo é a qualidade textual, não a correção diagnóstica da imagem.
-O uso local dos modelos limita a circulação dos documentos, mas seu tratamento
-continua sujeito ao credenciamento individual e à DUA \cite{policy}.
-
-\section{Fundamentação da avaliação}
-Avaliar qualidade textual exige separar o construto de seus indicadores.
-Completude e consistência são operacionalizadas por critérios e verificações
-explícitas; cobertura informa em quantos casos o sistema consegue produzir
-uma saída. Nenhuma dessas medidas é automaticamente acurácia em relação
-a especialistas. A ausência de referência humana no corpus real exige
-interpretar as distribuições como descrições automáticas.
-
-Na avaliação sem referência, o juiz recebe o documento, não um segundo
-laudo validado como padrão-ouro. Já métricas de texto gerado podem comparar
-uma hipótese a uma referência. RadGraph extrai entidades e relações
-\cite{radgraph}, RaTEScore compara entidades e representações
-\cite{ratescore2024}, e GREEN avalia erros em candidatos diante de referências
-\cite{green}. Esses trabalhos fundamentam a distinção entre propriedades
-textuais, comparação de impressões e correção clínica; não são módulos
-implementados neste estudo.
-
-Em testes com alterações artificiais, a referência é a edição introduzida,
-não a verdade clínica da imagem \cite{gertz2024}. O desenho permite medir
-discriminação entre originais e cópias alteradas, mas pode produzir pistas
-mais simples que problemas espontâneos. Modelos gerais, médicos e treinados
-para rubricas também têm objetivos distintos: especialização, tamanho ou
-concordância entre modelos não garantem competência de auditoria.
-
-\section{Metodologia}
-\subsection{Desenho e proveniência das evidências}
-Organizamos a investigação em caracterização dos dados (metodologia 1) e
-estudo dos instrumentos em experimentos controlados (metodologia 2).
-A Tabela~\ref{tab:design} explicita seus conjuntos e unidades.
-É essencial distinguir texto inteiramente fictício, texto real não alterado
-e cópia de texto real com alteração artificial.
-
-\begin{table}[ht]
-\centering
-\small
-\caption{Conjuntos na ordem das perguntas científicas. As contagens de
-extratos reais não são somadas; sua sobreposição não foi verificada.}
-\label{tab:design}
-\begin{tabular}{p{2.1cm}p{5.7cm}p{5.5cm}}
-\hline Etapa & Dados e unidade & Papel \\ \hline
-1, corpus & 18.875 notas de 2.098 pacientes, prefixo real não alterado &
-Caracterização automática da qualidade textual e da cobertura \\
-1, referência pendente & 100 pacientes do recorte, uma nota por paciente &
-Revisão humana preparada, sem anotações concluídas \\
-2, teste do híbrido & 10 textos fictícios de desenvolvimento e 15 de teste,
-em grupos distintos & Investigar o avaliador usado na caracterização \\
-2, benchmark de LLMs & 300 laudos-base/pacientes e uma cópia alterada de
-cada um: 600 itens & Comparar sete avaliadores em detecção pareada \\
-\hline
-\end{tabular}
-\end{table}
-
-Os resultados da caracterização e do teste fictício vêm de execuções locais
-anteriores, não de novas inferências nesta integração. O recorte real foi
-congelado em 07/12/2026, aproximadamente às 18h08 (UTC$-3$), a partir de
-snapshot SQLite com hash, para fixar os números da redação, sem escolher
-um valor-alvo de desempenho. A execução posterior usa outra base.
-Somente agregados são públicos.
-
-O benchmark de Silva \cite{lucas2026} é incorporado como evidência
-\textbf{reportada}, na revisão \texttt{8b73e0cc} do repositório
-\texttt{lucasedmundo11/LLM-Radiology-Report}; o hash completo e os hashes
-das fontes estão no manifesto. Tabelas e documentação foram consultadas,
-mas as predições individuais não estão versionadas. Portanto, AUROC,
-intervalos e testes desse benchmark não foram recalculados.
-
-\subsection{Metodologia 1: caracterização da qualidade textual dos dados}
-O corpus analisado é um prefixo consecutivo de 18.875 notas de uma extração
-local de 500 mil, com 2.098 pacientes e notas repetidas por paciente.
-Não é uma amostra aleatória de toda a população MIMIC.
-A rubrica considera completude, consistência interna, clareza e conclusão,
-cada qual com nota 0, 1, 2 ou nulo. Notas abaixo de 2 exigem justificativa
-e evidência literal cuja presença é verificada no texto. Essa verificação
-impede citações inventadas, não interpretações incorretas.
-
-O avaliador combina Qwen2.5-1.5B com regras para seções e conflitos explícitos
-de conceito, anatomia, lateralidade e polaridade. A origem final de cada
-nota, regra ou LLM, é registrada. A classe é ruim se há algum zero;
-regular se não há zeros ou nulos e há algum 1; boa se todos são 2.
-Nulos sem defeito explícito suficiente produzem abstenção.
-Falhas de geração e entradas acima do contexto são registradas, sem
-truncamento silencioso. Relatamos contagens por classe, origem dos critérios
-e cobertura sobre todas as notas, não apenas sobre as classificadas.
-
-Uma tarefa complementar examina a preservação textual da impressão.
-O modelo recebe somente os achados, sem a impressão médica, e gera uma
-impressão. Depois, um comparador lexical independente verifica conceitos,
-anatomia, lado e negação. Ele \textbf{não é outro LLM como juiz}.
-As saídas são concordante, parcialmente concordante, discordante,
-não avaliável ou sem comparação. O denominador de cobertura é todo o
-recorte; proporções condicionais não são extrapoladas aos demais casos.
-Achados já descritos pelo médico não equivalem a interpretar as imagens,
-e compatibilidade lexical não estabelece equivalência clínica.
-
-A inferência usa GGUF Q4\_K\_M via llama.cpp local
-\cite{qwen,qwengguf,llamacpp}, contexto de entrada de 3072 tokens,
-até 512 tokens de avaliação estruturada e 160 de reconstrução,
-temperatura zero e semente 42. Transações por nota, hashes e um monitor
-somente leitura permitem retomar a execução e auditar falhas.
-Detalhes de implementação, versões e histórico dos pilotos ficam na
-documentação do módulo, fora da comparação científica principal.
-
-Para futura referência humana, foram sorteados 100 pacientes distintos
-e uma nota por paciente, com semente 42. Dois revisores deverão anotar
-independentemente, cegos às notas automáticas, com adjudicação posterior.
-A origem médica ou gerada das impressões é identificada, portanto esse
-cegamento não é completo. A seleção é balanceada por paciente, não uniforme
-entre notas. Nenhuma anotação foi concluída; concordância e desempenho
-contra especialistas permanecem pendentes.
-
-\subsection{Metodologia 2: desempenho dos avaliadores em testes controlados}
-\paragraph{Teste separado do avaliador híbrido.}
-Qwen2.5-1.5B e 7B, com a mesma quantização e configuração local, foram
-comparados com e sem regras. O teste contém três grupos inteiramente
-fictícios, cada um com original e quatro variantes: lateralidade,
-negação, linguagem vaga e ausência de impressão. São 15 casos,
-separados dos dez textos de desenvolvimento por grupo. Não houve ajuste
-posterior para melhorar o resultado nesse mesmo teste.
-Acertos são contados sobre os 15 casos, incluindo abstenções no denominador;
-Macro-F1 é condicionado aos classificados. Essa evidência diz respeito ao
-híbrido e não é combinada com o benchmark seguinte.
-
-\paragraph{Benchmark pareado de sete LLMs.}
-No estudo reportado por Silva \cite{lucas2026}, o corpus para métricas
-determinísticas contém dois milhões de notas, não dois milhões de
-inferências LLM. Para os juízes, selecionam-se laudos com achados e impressão,
-sem adendos e com comprimento entre os percentis 5 e 95.
-São sorteados 60 pacientes em cada uma de cinco modalidades, com
-semente 42 e no máximo um laudo por paciente.
-
-Cada um dos 300 originais gera uma única cópia alterada: omissão, inserção,
-ortografia, lateralidade ou outros (negação ou gravidade), com 60 alterações
-por categoria. Os 600 itens representam 300 laudos-base, não 600 pacientes.
-São avaliados Gemma3-4B, MedGemma-1.5-4B, Phi-3.5-mini, MediPhi-Clinical,
-Qwen3-8B, HuatuoGPT-3-Grader-8B e Prometheus-7B-v2, via Ollama local,
-Q4\_K\_M, temperatura zero e semente 42.
-
-O checklist de erros e as notas de 1 a 5, quando aplicáveis, não equivalem
-à rubrica 0--2 da metodologia 1. Sensibilidade, especificidade e AUROC
-avaliam os rótulos original/alterado. A fonte reporta controles de prompt,
-estabilidade por paráfrase em 50 itens e análises pareadas, incluindo
-bootstrap por laudo-base. Exemplos usados em smoke tests que informaram
-o prompt são tratados na análise de sensibilidade reportada.
-O ensemble foi selecionado após observar o desempenho e é exploratório.
-
-Desempenho significa aqui capacidade de avaliação e discriminação.
-Latências observadas em plataformas e configurações diferentes são apenas
-descritivas: não compõem um benchmark de eficiência computacional.
-Os sete modelos não foram executados sobre o corpus da metodologia 1.
-
-\subsection{Governança e rastreabilidade}
-Notas reais, identificadores e respostas individuais permanecem restritos,
-sujeitos ao acesso individual e à DUA \cite{policy}. O módulo público
-distribui código, exemplos fictícios e agregados com proveniência.
-Licença de código não libera dados nem pesos: condições de uso variam
-entre modelos. Colab/vLLM não foi validado nesta integração.
-A declaração de uso de IA ao final distingue as práticas documentadas
-nas fontes, sem presumir conformidade de todo o fluxo.
-
-\section{Resultados}
-\subsection{Qualidade textual observada no corpus real}
-\input{real_cutoff_table.tex}
-O recorte de 18.875 notas corresponde a 3,775\% do arquivo local de 500 mil.
-Foram classificadas 12.326 como boas, 6.429 como ruins e 120 ficaram sem
-classe; nenhuma recebeu regular. A cobertura de classificação é 99,36\%
-(18.755/18.875), não uma taxa de acerto. A Tabela~\ref{tab:real-cutoff}
-apresenta as saídas com denominador comum, preservando as abstenções.
-
-Entre as classificadas como ruins, 5.952/6.429 (92,58\%) tiveram completude
-zero. No critério completude, 18.308 notas finais vieram das regras,
-466 do LLM e 101 ficaram não avaliadas. As 477 notas zero de consistência
-tiveram origem final nas regras. Esses indicadores mostram que o sistema
-é fortemente sensível à estrutura reconhecida: ainda é preciso distinguir
-conteúdo ausente de formato não reconhecido. A ausência de regular também
-merece revisão, sem assumir que não existam problemas intermediários.
-
-A comparação lexical foi avaliável em 2.095/18.875 casos (11,10\%):
-621 concordantes, 1.266 parcialmente concordantes e 208 discordantes.
-Houve 9.235 não avaliáveis pelo comparador e 7.545 sem comparação;
-estes últimos incluem 5.319 por achados ausentes ou ambíguos, 1.191 por
-impressão ausente e 1.035 por geração inválida.
-A baixa cobertura impede concluir que o modelo geralmente concorda ou
-discorda do médico. Discordância textual não significa erro médico.
-
-Esses resultados respondem à primeira pergunta: o corpus pode ser descrito
-por critérios explícitos, mas seus indicadores revelam também lacunas do
-instrumento. Para interpretar essa dependência, examinamos a seguir como
-avaliadores respondem quando a alteração textual é conhecida.
-
-\subsection{Desempenho do híbrido em textos fictícios}
-No teste separado de 15 casos, Qwen2.5-1.5B com regras acertou 14/15,
-com uma abstenção, e Qwen2.5-7B com regras acertou 12/15.
-Sem regras, foram 3/15 e 9/15, respectivamente.
-A cobertura dos híbridos foi 93,33\% e 100\%.
-O Macro-F1 1,000 do híbrido menor considera somente os 14 classificados,
-não elimina a abstenção. O maior errou as três variantes vagas.
-
-O ganho com regras é compatível com sua influência nos indicadores reais,
-mas não mede quantas classificações reais estão corretas. O tamanho reduzido
-e os padrões fictícios limitam a generalização; o resultado não estabelece
-superioridade geral do modelo menor. Tempos e experimentos de desenvolvimento
-anteriores são documentados separadamente, sem formar um ranking comum
-com o benchmark de sete modelos.
-
-\subsection{Desempenho reportado dos LLMs em laudos alterados}
-\input{lucas_detection_table.tex}
-No benchmark pareado, HuatuoGPT-3-Grader apresenta a maior AUROC individual
-reportada, 0,75, contra 0,61 do baseline de regras. O ensemble de cinco
-modelos atinge 0,81, com seleção pós-hoc. A Tabela~\ref{tab:lucas} e a
-Figura~\ref{fig:lucas} reproduzem estimativas reportadas pela fonte,
-não resultados recalculados a partir de predições individuais.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{../outputs/aggregate/integracao-lucas-20261209/lucas-detection.png}
-\caption{AUROC reportada no benchmark pareado de 600 itens.
-O ensemble é pós-hoc. As barras não representam acurácia clínica
-nem desempenho no corpus de 18.875 notas.}
-\label{fig:lucas}
-\end{figure}
-
-As diferenças de ponto de operação são relevantes: Phi-3.5-mini tem
-sensibilidade 0,84 e especificidade 0,42; Huatuo, 0,61 e 0,87.
-Ao exigir especificidade de pelo menos 0,90, a sensibilidade de Huatuo
-é 0,29, enquanto Gemma3 e Qwen3 alcançam 0,44 e 0,41.
-Maior AUROC, portanto, não determina a melhor escolha em todo uso.
-
-A adaptação médica não melhora todos os pares reportados:
-Gemma3 tem AUROC 0,70 e MedGemma 0,54; Phi-3.5, 0,70, e MediPhi, 0,69;
-Qwen3 tem 0,69 e Huatuo, 0,75. A vantagem de Huatuo sobre Qwen3
-persiste nos controles de prompt da fonte, mas isso não estabelece
-um efeito causal universal da especialização.
-A sensibilidade a omissão é 0,43 para Huatuo e 0,05 para Qwen3;
-a AUROC de Huatuo cai de 0,80 no tercil mais curto para 0,71 no mais longo.
-São limites importantes para interpretar indicadores automáticos de qualidade.
-
-Como evidência adicional de transferência limitada para sinais reais,
-a análise exploratória reportada de adendos, com 250 laudos por grupo
-pareados por modalidade e tamanho, não confirmou discriminação:
-$p=0{,}085$ e razão de chances ajustada de 1,37 ($p=0{,}17$).
-Adendo não é padrão-ouro de erro. Os controles detalhados e as fontes
-de cada resultado estão registrados na documentação de integração.
-
-\section{Discussão}
-\subsection{O que as duas metodologias permitem concluir juntas}
-A primeira metodologia torna observável um problema de mensuração:
-é possível classificar quase todo o recorte e, ainda assim, comparar
-impressões em uma minoria e depender fortemente de regras estruturais.
-A segunda mostra por que a capacidade do avaliador deve ser investigada:
-as regras mudam substancialmente os acertos do híbrido em fictícios,
-e os sete LLMs apresentam compromissos entre sensibilidade, especificidade,
-tipo de alteração e extensão do texto.
-
-A ligação entre os resultados é interpretativa, não uma validação cruzada.
-Detectar uma omissão artificial no benchmark não demonstra que o parser
-identificou corretamente incompletude no corpus real. Da mesma forma,
-um bom resultado fictício não estima a precisão das 6.429 classes ruins.
-As escalas, populações, seleções e tarefas diferem; o benchmark seleciona
-achados e impressão presentes, enquanto a caracterização inclui formatos
-que o sistema não reconhece. Não houve um fluxo em que todos os modelos
-avaliaram os mesmos documentos reais.
-
-Por isso, a síntese não é escolher o maior escore e transferi-lo ao corpus.
-É fundamentar uma avaliação em duas exigências: indicadores com denominadores,
-proveniência e falhas explícitos, e evidências específicas sobre o desempenho
-de quem os produz. A revisão humana preparada oferece o próximo elo
-necessário entre essas exigências.
-
-\subsection{Ameaças à validade e próximos passos}
-Sem referência humana concluída, não estimamos acurácia clínica,
-prevalência de problemas ou taxa de erro médico. O prefixo real não é
-aleatório, há dependência entre notas do mesmo paciente e a possível
-sobreposição entre extratos não foi verificada. Os dados são em inglês,
-de um único centro, sem imagens ou prontuário completo.
-
-Nos testes controlados, alterações artificiais podem facilitar a detecção;
-os originais não são certificados como clinicamente corretos. O teste
-fictício é pequeno, o ensemble é pós-hoc, e parte do desenvolvimento de
-prompts foi informada por smoke tests. Resultados reportados não foram
-recalculados; o manifesto permite rastreá-los, não substitui reprodução.
-Diferenças de quantização e plataforma impedem comparação direta de
-eficiência computacional entre estudos.
-
-O próximo passo é a anotação independente e adjudicação dos 100 pacientes.
-Ela deverá investigar especialmente completude zero, ausência de regular
-e casos sem comparação, sem usar o mesmo conjunto para ajustes e teste final.
-Revisar o parser ou aplicar avaliadores especializados ao corpus exige
-novo experimento versionado; Huatuo e ensemble ainda não foram aplicados
-ao recorte congelado.
-
-\section{Conclusão}
-Avaliamos primeiro a qualidade textual dos dados por indicadores automáticos
-e, depois, o desempenho dos instrumentos de avaliação em testes controlados.
-No corpus de 18.875 notas, a cobertura de classe de 99,36\% convive com
-comparação lexical avaliável de 11,10\% e forte influência de critérios
-estruturais. Nos testes do instrumento, as regras melhoram o híbrido em
-15 exemplos fictícios, enquanto o benchmark reporta AUROC individual máxima
-de 0,75 e ensemble exploratório de 0,81, com limites por tipo de alteração
-e ponto de operação.
-
-A conclusão conjunta é que caracterizar a qualidade dos dados exige também
-examinar o avaliador: disponibilidade de uma nota não garante sua validade.
-As duas metodologias sustentam uma caracterização textual auditável e
-orientam a revisão humana pendente, sem transformar testes distintos em
-validação direta do corpus real. O trabalho não mede saúde, prevalência de
-doença ou erro médico e não deve orientar decisões sobre pacientes.
+\paragraph{Declaração adicional referente à contribuição local.}
+A caracterização local e sua redação usaram GitHub Copilot, com GPT-6.1 Sol,
+em programação e apoio editorial. Nesta frente, somente código, exemplos
+fictícios e agregados foram exibidos ao assistente; notas reais e respostas
+individuais permaneceram privadas. Essa declaração não substitui nem
+generaliza a declaração original acima, que informa exibição de trechos
+curtos durante depuração. A versão complementar não os reproduz nem
+presume conformidade desse procedimento com a DUA. Autoria, instituição
+e governança precisam de confirmação pelos responsáveis.
 
 \bibliographystyle{sbc}
-\bibliography{references}
-
-\section{Declaração do uso de IA}
-A frente local e a síntese integrada usaram GitHub Copilot, com
-GPT-6.1 Sol, no apoio à programação, organização e redação preliminar.
-Os laudos e respostas individuais dessa frente não foram exibidos ao
-modelo deste chat; somente código, exemplos fictícios e agregados foram usados.
-A documentação original de Silva informa apoio de Claude Code e declara
-que trechos curtos de laudos e respostas foram exibidos durante depuração
-\cite{lucas2026}. Esta integração não acessa nem reproduz esses trechos e
-não presume conformidade desse procedimento com a DUA. Os responsáveis
-devem revisar governança, autoria, licenças e texto antes da submissão.
-Nenhum assistente substituiu os revisores clínicos, cuja avaliação permanece
-pendente. A inferência dos experimentos descritos foi local; resultados
-reportados e resultados executados nesta frente foram identificados separadamente.
+\bibliography{../../../refs/referencias,references}
 
 \end{document}
