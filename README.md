@@ -59,3 +59,20 @@ cd paper && tectonic -X compile main.tex
 
 ## Reprodução no Google Colab
 Abra `notebooks/pipeline.ipynb`, aponte `DRIVE_DATA` para a pasta do Drive com os CSVs, configure `HF_TOKEN` (licenças Gemma/MedGemma aceitas) e rode. Por padrão o notebook avalia um subconjunto (`SUBSET=20`) com vLLM.
+
+## Proposta complementar: avaliação híbrida local
+
+O módulo independente [`integrations/hybrid-local/`](integrations/hybrid-local/)
+acrescenta um pipeline local com regras explícitas, avaliação por critérios,
+checkpoint por nota, monitor somente leitura, testes fictícios e agregados
+públicos. Não substitui `src/llmrr`, os scripts acima nem o artigo original
+[`paper/main.tex`](paper/main.tex).
+
+O [desenho integrado e seus limites](integrations/hybrid-local/docs/INTEGRACAO_LUCAS.md)
+e o [artigo integrado](integrations/hybrid-local/paper/integrado.pdf)
+distinguem resultados reportados deste repositório, na revisão
+`8b73e0cc18195738cb67566924a81a04e6383cd1`, dos resultados locais congelados.
+Não houve nova inferência combinada, soma de coortes ou validação clínica.
+AUROC no conjunto pareado, acurácia em textos fictícios e cobertura no recorte
+real são medidas distintas. Autoria/instituição e revisão humana continuam
+pendentes; Colab/vLLM não foi validado nesta contribuição.

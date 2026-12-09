@@ -1,0 +1,304 @@
+{
+  "repository": "lucasedmundo11/LLM-Radiology-Report",
+  "revision": "8b73e0cc18195738cb67566924a81a04e6383cd1",
+  "imported_at": "2026-12-09T14:12:54.099786+00:00",
+  "evidence_status": "Reported by collaborator; source tables inspected; individual outputs not available.",
+  "recomputed_from_individual_predictions": false,
+  "license_url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/LICENSE",
+  "design": {
+    "original_reports": 300,
+    "original_patients": 300,
+    "perturbed_copies": 300,
+    "evaluation_items_per_model": 600,
+    "modalities": 5,
+    "originals_per_modality": 60,
+    "error_types": [
+      "omissao",
+      "insercao",
+      "ortografia",
+      "lateralidade",
+      "outros"
+    ],
+    "perturbations_per_type": 60,
+    "seed": 42,
+    "overlap_with_local_cohort": "unknown; cohorts must not be added"
+  },
+  "sources": {
+    "paper/tabelas/p_deteccao.tex": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/paper/tabelas/p_deteccao.tex",
+      "sha256": "6378eb25a4a80cc0d92f6879bf1eee9bea6ffd67cf7b5de6c83a4084addfb023"
+    },
+    "paper/tabelas/p_estab_custo.tex": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/paper/tabelas/p_estab_custo.tex",
+      "sha256": "38ef0508bd033616d09c8630f3eb62c342bc7dcb18dee7af72fcec7efd4c408c"
+    },
+    "paper/tabelas/p_pares.tex": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/paper/tabelas/p_pares.tex",
+      "sha256": "2ea5447b47c4bffc2cc6f695511b55de7ac9958ad9e6d80a90bd3948cd269b41"
+    },
+    "paper/tabelas/p_troca.tex": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/paper/tabelas/p_troca.tex",
+      "sha256": "bab3012e55532b200e887725b87a24906eda9df708eb76aa60bf22005b279457"
+    },
+    "docs/03-metodologia.md": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/docs/03-metodologia.md",
+      "sha256": "fbf85ccb29623ccabf9cd4a9259022f22ee9fbc9f236bd28a64303214857c794"
+    },
+    "docs/05-resultados.md": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/docs/05-resultados.md",
+      "sha256": "332aff5cdb2f3373698070300c1edda6121605205905006641c1b87c196a0370"
+    },
+    "docs/06-analise-adversarial.md": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/docs/06-analise-adversarial.md",
+      "sha256": "df285c0745cb1acfd34ebbd4ad8be20ce9273691ee896e26178cb14973ef5afe"
+    },
+    "paper/secoes/06-declaracao-ia.tex": {
+      "url": "https://github.com/lucasedmundo11/LLM-Radiology-Report/blob/8b73e0cc18195738cb67566924a81a04e6383cd1/paper/secoes/06-declaracao-ia.tex",
+      "sha256": "b82e199527c6e0f30f57b7edc1b7f93005fe612def783567f1830a0012b69471"
+    }
+  },
+  "detection": [
+    {
+      "model": "Ensemble-5",
+      "sensitivity": {
+        "estimate": 0.57,
+        "ci95": [
+          0.51,
+          0.62
+        ]
+      },
+      "specificity": {
+        "estimate": 0.92,
+        "ci95": [
+          0.88,
+          0.95
+        ]
+      },
+      "auroc": {
+        "estimate": 0.81,
+        "ci95": [
+          0.78,
+          0.85
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.59,
+      "exploratory_posthoc": true
+    },
+    {
+      "model": "HuatuoGPT-3-Grader-8B",
+      "sensitivity": {
+        "estimate": 0.61,
+        "ci95": [
+          0.56,
+          0.67
+        ]
+      },
+      "specificity": {
+        "estimate": 0.87,
+        "ci95": [
+          0.83,
+          0.91
+        ]
+      },
+      "auroc": {
+        "estimate": 0.75,
+        "ci95": [
+          0.72,
+          0.78
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.29,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "Phi-3.5-mini",
+      "sensitivity": {
+        "estimate": 0.84,
+        "ci95": [
+          0.79,
+          0.88
+        ]
+      },
+      "specificity": {
+        "estimate": 0.42,
+        "ci95": [
+          0.36,
+          0.47
+        ]
+      },
+      "auroc": {
+        "estimate": 0.7,
+        "ci95": [
+          0.66,
+          0.74
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.16,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "Gemma3-4B",
+      "sensitivity": {
+        "estimate": 0.43,
+        "ci95": [
+          0.38,
+          0.49
+        ]
+      },
+      "specificity": {
+        "estimate": 0.92,
+        "ci95": [
+          0.88,
+          0.94
+        ]
+      },
+      "auroc": {
+        "estimate": 0.7,
+        "ci95": [
+          0.66,
+          0.73
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.44,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "MediPhi-Clinical",
+      "sensitivity": {
+        "estimate": 0.54,
+        "ci95": [
+          0.49,
+          0.6
+        ]
+      },
+      "specificity": {
+        "estimate": 0.83,
+        "ci95": [
+          0.78,
+          0.87
+        ]
+      },
+      "auroc": {
+        "estimate": 0.69,
+        "ci95": [
+          0.65,
+          0.73
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.21,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "Qwen3-8B",
+      "sensitivity": {
+        "estimate": 0.41,
+        "ci95": [
+          0.36,
+          0.47
+        ]
+      },
+      "specificity": {
+        "estimate": 0.97,
+        "ci95": [
+          0.94,
+          0.98
+        ]
+      },
+      "auroc": {
+        "estimate": 0.69,
+        "ci95": [
+          0.66,
+          0.72
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.41,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "Baseline (regras)",
+      "sensitivity": {
+        "estimate": 0.62,
+        "ci95": [
+          0.56,
+          0.67
+        ]
+      },
+      "specificity": {
+        "estimate": 0.57,
+        "ci95": [
+          0.51,
+          0.62
+        ]
+      },
+      "auroc": {
+        "estimate": 0.61,
+        "ci95": [
+          0.57,
+          0.65
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.12,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "MedGemma-1.5-4B",
+      "sensitivity": {
+        "estimate": 0.08,
+        "ci95": [
+          0.06,
+          0.12
+        ]
+      },
+      "specificity": {
+        "estimate": 0.99,
+        "ci95": [
+          0.98,
+          1.0
+        ]
+      },
+      "auroc": {
+        "estimate": 0.54,
+        "ci95": [
+          0.52,
+          0.55
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.08,
+      "exploratory_posthoc": false
+    },
+    {
+      "model": "Prometheus-7B-v2",
+      "sensitivity": {
+        "estimate": 0.58,
+        "ci95": [
+          0.52,
+          0.63
+        ]
+      },
+      "specificity": {
+        "estimate": 0.46,
+        "ci95": [
+          0.41,
+          0.52
+        ]
+      },
+      "auroc": {
+        "estimate": 0.53,
+        "ci95": [
+          0.49,
+          0.57
+        ]
+      },
+      "sensitivity_at_specificity_90": 0.03,
+      "exploratory_posthoc": false
+    }
+  ],
+  "warnings": [
+    "Original is not synonymous with clinically correct.",
+    "Paired original/perturbed observations require pair-level uncertainty analysis.",
+    "Ensemble membership selected after observing performance; exploratory only.",
+    "Reported DeLong intervals in this table; paired cluster bootstrap reported separately.",
+    "Do not compare AUROC on these 600 items with accuracy on the separate fictional 15-item test.",
+    "No new combined pipeline or clinical expert validation was executed by importing these aggregates."
+  ]
+}

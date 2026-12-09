@@ -1,0 +1,440 @@
+\documentclass[12pt]{article}
+\usepackage{sbc-template}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx,url,amsmath}
+\sloppy
+
+\title{Avaliação textual de laudos radiológicos com LLMs de pesos abertos:
+um estudo exploratório híbrido com dados sintéticos e MIMIC-IV-Note}
+\author{Autores a preencher\inst{1}}
+\address{Instituição a preencher\\
+  \email{contato a preencher}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Radiology reports require clear and internally consistent communication.
+We present an open-source pipeline combining a structural baseline and
+open-weight language models. A first controlled synthetic experiment contains
+120 fictional reports with section removal, laterality changes, negation
+and vague wording. The executed baseline achieves an AUROC of 0.75 and
+detects half of the controlled edits in paired ranking. In a separate
+15-report test, quantized Qwen2.5-1.5B and 7B combined with explicit rules
+classify 14 and 12 cases correctly, respectively. The smaller hybrid abstains
+on one case. A frozen real-data prefix contains 18,875 reports from 2,098 patients.
+Automatic quality classification covers 99.36\% of reports, whereas the lexical
+comparison yields assessable labels for only 11.10\%. Of reports flagged
+as poor, 92.58\% have a zero completeness score, highlighting structural
+sensitivity. A blinded 100-patient review sample was prepared; expert
+annotation remains pending. These findings concern operational feasibility
+and limitations of textual evaluation, not clinical accuracy.
+\end{abstract}
+
+\begin{resumo}
+Laudos radiológicos exigem comunicação clara e consistente.
+Apresentamos um pipeline aberto com regras estruturais e dois LLMs de
+pesos abertos. O primeiro experimento sintético contém 120 textos fictícios com
+remoção de seção, troca de lateralidade, negação e linguagem vaga.
+O baseline executado obtém AUROC de 0,75 e identifica metade das
+alterações no ranking pareado. Em teste separado de 15 textos, Qwen2.5-1.5B
+e 7B quantizados combinados a regras acertam 14 e 12 casos, respectivamente.
+O híbrido menor abstém-se em um caso. Um recorte real congelado contém
+18.875 laudos de 2.098 pacientes, com cobertura de classificação de 99,36\%,
+mas comparação textual avaliável em apenas 11,10\%. Entre os laudos
+sinalizados como ruins, 92,58\% têm completude zero, evidenciando
+sensibilidade estrutural. Foi preparada revisão cega de 100 pacientes,
+ainda sem anotações humanas. Os resultados demonstram viabilidade operacional
+e limitações da avaliação textual, não correção clínica de diagnósticos.
+\end{resumo}
+
+\section{Introdução}
+O laudo radiológico comunica achados e sua interpretação. Mesmo quando
+o exame está disponível, contradições entre achados e impressão podem
+dificultar a compreensão do documento. Avaliar esse texto, entretanto,
+não equivale a confirmar um diagnóstico: a correção clínica depende de
+imagens, contexto e julgamento profissional. Este trabalho investiga
+uma tarefa mais restrita, a identificação de limitações textuais.
+
+O MIMIC-IV-Note 2.2 contém 2.321.355 laudos radiológicos de 237.427 pacientes
+e 331.794 resumos de alta de 145.915 pacientes \cite{mimicnote}.
+O volume oferece motivação para estudar avaliação automatizada, mas não
+evidência de que os documentos contenham erros. O recurso integra o
+ecossistema PhysioNet de compartilhamento de dados biomédicos \cite{physionet}.
+Os dados exigem acesso credenciado. Além do experimento sintético, uma
+extração autorizada foi usada em análise estrutural, pilotos locais
+e processamento sequencial com checkpoints, sem rótulos humanos.
+
+Investigamos o reconhecimento de alterações textuais controladas e a
+cobertura operacional de um avaliador híbrido em laudos reais. As contribuições
+desta versão são: uma rubrica operacional; código e notebook executáveis
+sem APIs de inferência; um conjunto inteiramente sintético; e resultados
+medidos do baseline e de dois avaliadores híbridos, além de uma análise
+descritiva de 18.875 laudos reais. A comparação quantizada
+foi executada em teste sintético separado; a avaliação por especialistas
+foi preparada, mas não realizada.
+Não atribuímos desempenho clínico a essas entregas.
+
+\section{Referencial teórico e trabalhos relacionados}
+Modelos de linguagem podem transformar texto em avaliações estruturadas,
+mas sua resposta não é uma referência clínica independente. Por isso,
+notas precisam vir acompanhadas de evidências e falhas precisam permanecer
+visíveis. Sem imagem ou prontuário, a tarefa permite examinar consistência
+interna, não nexo causal, adequação terapêutica ou correção diagnóstica.
+
+RadGraph organiza entidades e relações em laudos radiológicos, permitindo
+representações explícitas da informação clínica \cite{radgraph}.
+GREEN identifica e explica erros clinicamente relevantes em relatórios
+candidatos comparados a referências e foi avaliado contra especialistas
+\cite{green}. Seu desenho mostra por que similaridade lexical isolada
+não resolve a avaliação factual. Nosso pipeline não implementa esses
+métodos: adota uma rubrica sem referência, com foco em propriedades
+observáveis do texto.
+
+O caminho inicial selecionou Qwen2.5-0.5B-Instruct e Qwen2.5-1.5B-Instruct.
+O avaliador melhorado compara Qwen2.5-1.5B e 7B em GGUF Q4\_K\_M,
+executados com llama.cpp \cite{qwengguf,llamacpp}. São modelos gerais
+de mesma família com pesos sob licença Apache 2.0 \cite{qwen}.
+O contraste controla parcialmente diferenças de família e treinamento,
+mas não compara modelos gerais e médicos. Pesos licenciados abertamente
+não significam que todos os dados e procedimentos de treinamento sejam
+integralmente disponíveis.
+
+\section{Metodologia}
+\subsection{Dados e unidade experimental}
+A base executada reúne 24 grupos fictícios: três achados textuais,
+dois lados e quatro extensões. Cada grupo contém um original e quatro
+alterações, totalizando 120 textos em inglês. As alterações são:
+remoção da impressão; inversão de lateralidade apenas na impressão;
+negação do achado apenas na impressão; e substituição da impressão por
+linguagem vaga. Esses textos não foram derivados de pacientes reais.
+
+O rótulo binário indica alteração controlada, não inadequação clínica.
+Um original fictício não constitui padrão-ouro médico. As variantes de
+um grupo compartilham estilo e conteúdo; não são observações independentes.
+A divisão usa SHA-256 da chave de grupo com semente 42, destinando
+aproximadamente 30\% ao desenvolvimento e 70\% ao teste.
+Nesta execução, foram três grupos de desenvolvimento e 21 de teste,
+ou 15 e 105 textos; a amostra pequena não assegura a proporção pretendida.
+Na revisão humana preparada para MIMIC, a seleção usa a chave de paciente.
+
+O código de ingestão MIMIC lê CSV, comprimido ou não, em fluxo e usa amostragem
+reservoir, sem carregar toda a base. Somente usuários autorizados devem
+executá-lo. Sem anotações humanas, os dados recebem rótulo nulo e não
+produzem métricas supervisionadas. Após confirmação de autorização
+individual, foram amostrados 200 laudos da extração anexada com as
+primeiras 500 mil notas radiológicas. Essa seleção inicial pode
+introduzir viés e não representa amostra de toda a base.
+O gzip anexado apresentou corrupção e não foi aceito; nenhum arquivo
+foi baixado do Drive.
+
+\subsection{Rubrica e pipeline}
+Na versão inicial, as dimensões são completude, consistência interna, clareza e conclusão.
+Cada dimensão assume 0 (limitação explícita), 1 (parcial ou ambígua),
+2 (critério atendido) ou nulo (não avaliável). A completude considera
+indicação, achados e impressão; não exige universalmente CID, prescrição,
+nome de paciente, técnica ou comparação. Nomes removidos para
+desidentificação não são penalizados.
+
+O pipeline recebe o texto completo e exige JSON com notas e explicações.
+Para cada nota inferior a 2, a evidência deve ser uma substring literal
+do laudo. Essa restrição detecta citações inventadas, mas não prova que
+a explicação esteja correta. O texto é tratado como dado não confiável:
+o prompt instrui o modelo a ignorar instruções dentro do laudo.
+Isso é uma mitigação, não garantia contra manipulação de prompts.
+
+A qualidade de um texto é
+\[
+q = \frac{1}{|D_{\mathrm{obs}}|}
+\sum_{d \in D_{\mathrm{obs}}} s_d,
+\]
+onde $D_{\mathrm{obs}}$ contém as dimensões não nulas. Se o conjunto
+for vazio, a qualidade é nula. O baseline usa presença de seções e
+regras explícitas para linguagem vaga; abstém-se na consistência.
+Assim, a média do baseline e a dos LLMs têm denominadores potencialmente
+diferentes e não são escalas clínicas calibradas.
+
+O caminho inicial de inferência usa o mesmo prompt para os Qwen, seleção
+greedy, até 512 tokens gerados e orçamento de 2048 tokens de entrada.
+Textos acima do orçamento são registrados, nunca silenciosamente
+truncados. JSON inválido ou evidências ausentes/inventadas recebem estado
+de falha, não uma nota substituta. Os modelos são executados um por vez.
+
+\subsection{Métricas e reprodutibilidade}
+Usamos AUROC com risco $2-q$, Macro-F1 para o rótulo de edição e limiar
+fixado em $q<1{,}5$. Macro-F1 equilibra a importância das duas classes
+apesar da proporção 1:4. O ranking pareado mede a fração de variantes
+com qualidade estritamente inferior à do original; empate não é acerto.
+Também registramos média e quartis, validade do JSON, cobertura de notas,
+cobertura de pares e latência de geração, excluindo carregamento dos pesos.
+
+AUROC e Macro-F1 são condicionados aos casos pontuados e exigem as duas
+classes. Cobertura baixa pode criar viés de seleção. O bootstrap de
+AUROC usa 1000 réplicas por grupo, não por variante; templates repetitivos
+podem gerar intervalos degenerados, sem indicar precisão populacional.
+O registro inclui hashes da entrada e do prompt, revisão dos pesos,
+semente, bibliotecas e hardware. O notebook inicia com dois grupos para
+ensaio; o experimento completo exige remover esse limite.
+
+\subsection{Avaliador híbrido e teste separado}
+Uma segunda versão combina avaliação por critério com regras explícitas.
+A completude estrutural exige achados e impressão não vazios, sem impor
+seções opcionais. Regras de consistência verificam conceito, anatomia,
+lado e polaridade comparáveis; casos de incerteza, achados bilaterais ou
+ambíguos limitam essas verificações. Cada nota registra se veio do modelo
+ou das regras. Conflitos explícitos não são anulados por avaliação leniente
+do LLM. Evidências literais continuam obrigatórias para notas 0 e 1.
+
+A classe é ``ruim'' se algum critério é 0; ``regular'' se todos são conhecidos,
+nenhum é 0 e algum é 1; e ``boa'' se os quatro são 2. Critérios nulos sem
+defeito explícito produzem abstenção. JSON inválido não é reparado:
+permite-se uma nova tentativa registrada. Uma regra pode sinalizar defeito
+mesmo quando o LLM falha; isso não é contado como saída válida do modelo.
+
+Qwen2.5-1.5B e 7B usam quantização Q4\_K\_M, llama.cpp local com Metal,
+temperatura 0, semente 42, orçamento de 3072 tokens de entrada,
+512 de avaliação e 160 de reconstrução. O estudo usa um computador macOS
+com 16 GiB de memória, carregando um modelo por vez.
+A reconstrução recebe apenas os achados, ocultando a impressão médica.
+O comparador independente não é outro julgamento do mesmo LLM:
+compara assinaturas lexicais de conceitos, anatomia, lado e polaridade.
+O vocabulário finito permite abstenção e não assegura equivalência semântica.
+Achados já escritos pelo médico não constituem leitura independente de imagem.
+
+O desenvolvimento separado contém dez textos fictícios de dois grupos.
+O teste contém 15 textos de três grupos distintos, cada um com original
+e quatro variantes, rotulados como boa, regular ou ruim conforme a edição.
+Os grupos de teste envolvem hematoma subdural, hidronefrose e pneumotórax;
+não foram usados para ajustar o avaliador após a comparação.
+Esse segundo conjunto não substitui nem é agregado aos 105 casos do baseline.
+Reportamos acertos sobre todos os 15 casos, contando falha/abstenção como
+não acerto, além de cobertura e Macro-F1 somente nos classificados.
+Resultados sem regras separam a contribuição do LLM daquela do híbrido.
+
+Cada nota real concluída é confirmada em SQLite, com hashes de entrada,
+código e configuração; reexecuções retomam do offset salvo.
+Prepararam-se formulários cegos para dois revisores independentes, tanto
+de qualidade quanto de comparação. Formulários vazios produzem estado
+pendente e kappa nulo; não há anotação humana concluída.
+
+\subsection{Recorte real congelado e avaliação planejada}
+Para iniciar a redação antes do fim da execução de 500 mil notas, em
+7 de dezembro de 2026 às 18h08 aproximadamente (UTC$-3$), foi criada uma
+cópia consistente do checkpoint pela API de backup do SQLite.
+O corte administrativo contém os primeiros 18.875 laudos concluídos,
+de 2.098 pacientes, e representa 3,775\% do arquivo recebido.
+Não foi escolhido por atingir uma métrica-alvo. A inferência continua
+em outra base; as estatísticas do artigo usam apenas a cópia congelada.
+Hashes de entrada, código, pesos e snapshot acompanham o manifesto.
+O prefixo não é uma amostra aleatória de toda a base e contém notas
+repetidas por paciente; seus percentuais são descritivos de documentos.
+
+Foram sorteados uniformemente 100 pacientes distintos desse recorte,
+com semente 42, e uma de suas notas foi escolhida uniformemente.
+Essa amostra balanceada por paciente não equivale a uma amostra uniforme
+de notas. O tamanho foi definido por viabilidade de auditoria exploratória,
+sem cálculo de poder ou garantia de precisão para categorias raras.
+Dois revisores individualmente autorizados deverão anotar critérios e
+qualidade textual independentemente, sem consultar as notas automáticas.
+A ausência de cabeçalho reconhecível não deve ser confundida com ausência
+de conteúdo na referência humana.
+
+Na comparação, os revisores recebem achados, impressão médica e reconstrução;
+a origem dos textos é identificada, portanto o cegamento se limita aos
+julgamentos automáticos. Planejam-se concordância bruta e kappa nominal
+entre revisores antes de adjudicação. Após adjudicação humana, serão
+calculados matriz de confusão, cobertura, acertos e F1 por classe contra a
+referência textual. Abstenções do modelo contam como não acertos nos casos
+avaliáveis por humanos; não avaliáveis humanos são informados separadamente.
+Essas métricas ainda não existem para o recorte real. A amostra de revisão
+não deve ser reutilizada para ajustar o método e medir seu desempenho final.
+
+\subsection{Aspectos éticos e abertura}
+O software original usa licença MIT e os modelos selecionados têm pesos
+Apache 2.0. Colab é uma opção de conveniência, não infraestrutura aberta;
+o pipeline também executa localmente com ferramentas abertas.
+O notebook público usa exclusivamente textos sintéticos.
+
+A política PhysioNet recomenda LLMs locais e exige condições verificáveis
+de retenção zero e não compartilhamento em serviços externos \cite{policy}.
+Pesos abertos em uma plataforma de nuvem não asseguram conformidade.
+Laudos, identificadores e respostas derivadas MIMIC devem permanecer
+em armazenamento restrito, sem publicação de exemplos individuais.
+Não declaramos aprovação ética ou consentimento inexistentes.
+
+\section{Resultados e discussão}
+\input{results_table.tex}
+A Tabela~\ref{tab:results} contém resultados efetivamente
+calculados sobre o primeiro conjunto sintético de teste. A taxa de saída
+válida e a cobertura do baseline são 100\%; todas as suas notas foram
+obtidas por regras determinísticas.
+
+O baseline apresenta AUROC de 0,75, Macro-F1 de aproximadamente 0,583
+e ranking pareado de 0,50. Detecta remoção da impressão e linguagem
+vaga, mas mantém a nota nas trocas de lateralidade e negações.
+Essa limitação é esperada: as regras não analisam significado clínico.
+Os resultados confirmam o funcionamento da tarefa sintética e os
+limites do baseline. A comparação híbrida abaixo usa outro conjunto e
+não autoriza comparação direta entre essas métricas.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{../outputs/synthetic/comparison-variants.png}
+\caption{Fração de textos sintéticos sinalizados pelo baseline por variante,
+entre os 105 casos de teste pontuados. A sinalização não é validação clínica.}
+\label{fig:variants}
+\end{figure}
+
+\subsection{Análise estrutural exploratória dos arquivos autorizados}
+Na amostra de 200 laudos da extração inicial, o baseline retornou notas
+para todos os textos. A média operacional foi 1,665, com primeiro
+quartil de 1,333, mediana de 2,000 e terceiro quartil de 2,000.
+O limiar fixado sinalizou 75 textos (37,5\%). Esse número mede
+acionamento de regras de estrutura/linguagem, \textbf{não prevalência
+de erros clínicos}. Variações legítimas de cabeçalhos e formatação
+podem produzir sinalizações inadequadas. Não houve anotação humana,
+AUROC, Macro-F1 ou inferência Qwen nesse subconjunto.
+Notas, identificadores e evidências foram mantidos em armazenamento
+privado; apenas estatísticas agregadas são apresentadas.
+
+\subsection{Comparação híbrida quantizada}
+\begin{table}[ht]
+\centering
+\caption{Teste separado de 15 textos fictícios. Acertos incluem todos os casos;
+Macro-F1 considera apenas os classificados.}
+\label{tab:hybrid}
+\begin{tabular}{lrrrr}
+\hline Método & Acertos & Cobertura & Macro-F1 & s/texto \\ \hline
+1.5B + regras & 14/15 & 93,33\% & 1,000 & 2,85 \\
+7B + regras & 12/15 & 100,00\% & 0,619 & 14,28 \\
+\hline
+\end{tabular}
+\end{table}
+Sem regras, 1.5B e 7B acertaram 3/15 e 9/15 casos, respectivamente.
+O híbrido menor teve uma saída inválida e abstém-se em um texto;
+Macro-F1 igual a 1 não elimina essa falha. O maior produziu 15 saídas
+válidas, mas errou as três variantes vagas. Ambos os híbridos acertaram
+os originais e as variantes de lateralidade, negação e ausência de impressão.
+Portanto, aumentar o modelo não melhorou uniformemente a classificação.
+Os resultados também mostram a contribuição das regras, não apenas dos LLMs.
+
+Em piloto autorizado separado, os mesmos dez laudos de dez pacientes
+distintos receberam, com 1.5B, seis classes boa, três ruim e uma abstenção;
+com 7B, sete boa e três ruim. Tempos médios foram 3,94 e 13,16 segundos.
+As três sinalizações não comprovam erros clínicos: formatos sem seções
+reconhecidas também podem acioná-las. Dos seis casos com seções suficientes
+para comparação, 1.5B teve um concordante, dois parcialmente concordantes
+e três não avaliáveis; 7B teve um concordante e cinco não avaliáveis.
+Outros quatro casos não foram comparados por insuficiência de seções.
+Essa baixa cobertura semântica mantém necessária a revisão profissional.
+Os dois pilotos foram concluídos e a retomada preservou os dez registros.
+A avaliação LLM das 500 mil notas continua em andamento; os resultados
+parciais congelados são apresentados a seguir.
+
+\subsection{Resultados descritivos do recorte real}
+\input{real_cutoff_table.tex}
+No recorte de 18.875 laudos, 12.326 (65,30\%) foram classificados como
+boa, 6.429 (34,06\%) como ruim e 120 (0,64\%) ficaram sem classe.
+Nenhum recebeu regular. A cobertura de classificação foi 99,36\%,
+mas isso indica disponibilidade de saída, não correção.
+Os estados de qualidade foram 18.750 avaliações completas, 118 com
+critérios não avaliados e sete saídas inválidas. Esses estados não têm
+correspondência um a um com a classe: uma regra pode sinalizar um defeito
+mesmo quando a saída do LLM é inválida.
+
+Dos 6.429 sinalizados como ruins, 5.952 (92,58\%) tiveram completude zero.
+Nos critérios finais, 18.308 notas de completude tiveram origem registrada
+nas regras e 466 no LLM, com 101 não avaliadas. As 477 notas zero de
+consistência tiveram origem registrada nas regras. Esses resultados
+mostram que a classificação deve ser atribuída ao sistema híbrido,
+não exclusivamente à capacidade de raciocínio do modelo.
+Cabeçalhos não reconhecidos e estruturas legítimas diferentes podem
+produzir sinalizações; somente a auditoria humana poderá distinguir
+incompletude real de limitação do parser.
+
+A comparação retornou 621 concordantes, 1.266 parcialmente concordantes
+e 208 discordantes: 2.095 casos avaliáveis, ou 11,10\% de todos os laudos.
+Houve 9.235 saídas não avaliáveis pelo comparador lexical e 7.545 casos
+sem comparação, incluindo 5.319 por achados ausentes ou ambíguos,
+1.191 por impressão ausente e 1.035 por geração inválida.
+Não interpretar os 208 casos discordantes como erros médicos ou
+confirmação de que o modelo propôs um diagnóstico melhor.
+Essa cobertura baixa impede generalizar a concordância dos casos
+avaliáveis para o restante da série.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{../outputs/aggregate/article-cutoff-20261207-v1/distributions.png}
+\caption{Distribuições automáticas no recorte congelado.
+Todos os percentuais usam 18.875 laudos; ausência de comparação e
+abstenções permanecem visíveis. Não há referência clínica humana.}
+\label{fig:real-cutoff}
+\end{figure}
+
+O tempo médio de processamento foi 3,17 segundos por laudo, totalizando
+aproximadamente 16,64 horas de processamento das notas. A medida exclui
+pausas, carregamento e exportações e não é o tempo de calendário.
+O congelamento permitiu iniciar a análise sem exigir a conclusão de uma
+execução de várias semanas.
+
+\subsection{Limitações e revisão pendente}
+O desenho favorece regras ajustadas aos próprios templates. Como as
+famílias têm comportamento idêntico, intervalos bootstrap podem
+colapsar. A amostra não estima prevalência de problemas reais nem
+desempenho em hospitais, modalidades ou idiomas diferentes.
+O conjunto de teste também não pode ser usado repetidamente para
+selecionar prompts sem comprometer a validade da comparação.
+
+Os 15 casos de teste têm apenas três grupos artificiais. Os dez casos reais
+são um ensaio de integração, sem padrão-ouro; não estimam qualidade dos
+documentos nem desempenho clínico. O recorte maior é sequencial, de um único
+arquivo, com dependência entre notas do mesmo paciente. A ausência de
+regular e a baixa variação das notas de clareza sugerem investigar
+sensibilidade às limitações intermediárias, não assumir que elas não existam.
+Mais dados sem referência não corrigem essas ameaças à validade.
+Preparar formulários cegos não significa
+ter realizado revisão por especialistas.
+Validação clínica exige anotação independente por especialistas e,
+para correção factual, acesso à referência clínica adequada.
+
+\section{Conclusão}
+Entregamos um pipeline reprodutível para avaliação textual, com baseline,
+inferência local Qwen, controle de saídas e experimento sintético.
+O baseline executado reconhece duas das quatro famílias de alteração,
+mostrando que estrutura e clareza não substituem análise de consistência.
+O híbrido menor acertou 14 dos 15 casos artificiais, contra 12 do maior,
+mas os modelos isolados tiveram resultados inferiores. Regras contribuíram
+substancialmente para esse desempenho. No recorte real de 18.875 laudos,
+a classificação esteve disponível para 99,36\%, mas a comparação avaliável
+cobriu apenas 11,10\%. A predominância de completude zero entre as
+sinalizações e a ausência de regular reforçam a necessidade de auditoria
+de estrutura e calibração da rubrica. Não há evidência de validade clínica.
+
+Os próximos passos são obter anotações independentes por especialistas,
+ampliar o teste sem reutilizá-lo para ajuste e investigar as falhas de
+clareza e comparação. Estudos futuros podem incluir outras modalidades, textos menos
+padronizados, avaliação em português e métodos com referências estruturadas.
+O sistema não deve ser empregado para decisões sobre pacientes ou
+certificação de qualidade de documentos médicos.
+
+\bibliographystyle{sbc}
+\bibliography{references}
+
+\section{Declaração do uso de IA}
+Foi utilizado GitHub Copilot, com modelo GPT-6.1 Sol, para auxiliar na
+proposta metodológica, geração de código, exemplos sintéticos e redação
+preliminar. As referências foram verificadas em fontes primárias ou
+documentação oficial. Os números apresentados derivam da execução local do
+baseline e dos avaliadores quantizados, não de resultados inventados pelo
+gerador de texto.
+A revisão crítica, a autoria final e a responsabilidade científica
+cabem aos autores humanos. Essa revisão ainda precisa ser realizada
+antes da submissão. O conteúdo dos laudos reais não foi exibido ao
+modelo de IA deste chat; a análise autorizada foi realizada por código local,
+retornando para este chat apenas metadados e estatísticas agregadas.
+Os modelos locais de pesquisa receberam os textos autorizados;
+suas respostas individuais permaneceram privadas.
+
+\end{document}

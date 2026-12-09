@@ -1,0 +1,19 @@
+\begin{table}[ht]
+\centering
+\small
+\caption{Detecção de alterações no conjunto pareado do braço A: valores reportados por Silva, não recalculados nesta integração. AUROC não é acurácia. O ensemble foi selecionado após a observação dos resultados.}
+\label{tab:lucas}
+\begin{tabular}{lrrrr}
+\hline Modelo & Se & Esp & AUROC & Se@Esp$\geq$0,90 \\ \hline
+Ensemble-5$^\ast$ & 0,57 & 0,92 & 0,81 & 0,59 \\
+HuatuoGPT-3-Grader-8B & 0,61 & 0,87 & 0,75 & 0,29 \\
+Phi-3.5-mini & 0,84 & 0,42 & 0,70 & 0,16 \\
+Gemma3-4B & 0,43 & 0,92 & 0,70 & 0,44 \\
+MediPhi-Clinical & 0,54 & 0,83 & 0,69 & 0,21 \\
+Qwen3-8B & 0,41 & 0,97 & 0,69 & 0,41 \\
+Baseline (regras) & 0,62 & 0,57 & 0,61 & 0,12 \\
+MedGemma-1.5-4B & 0,08 & 0,99 & 0,54 & 0,08 \\
+Prometheus-7B-v2 & 0,58 & 0,46 & 0,53 & 0,03 \\
+\hline
+\end{tabular}
+\end{table}

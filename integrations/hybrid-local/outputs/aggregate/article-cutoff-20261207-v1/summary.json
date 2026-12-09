@@ -1,0 +1,119 @@
+{
+  "n_notes": 18875,
+  "n_patients": 2098,
+  "first_row": 1,
+  "last_row": 18875,
+  "expected_full_total": 500000,
+  "completed_full_input": false,
+  "progress_percent": 3.775,
+  "counts": {
+    "quality": {
+      "unassessed": 120,
+      "boa": 12326,
+      "ruim": 6429
+    },
+    "quality_status": {
+      "invalid_output": 7,
+      "ok": 18750,
+      "partial_unassessed": 118
+    },
+    "agreement": {
+      "unassessed": 7545,
+      "concordante": 621,
+      "discordante": 208,
+      "nao_avaliavel": 9235,
+      "parcialmente_concordante": 1266
+    },
+    "agreement_status": {
+      "invalid_generation": 1035,
+      "missing_or_ambiguous_findings": 5319,
+      "missing_physician_impression": 1191,
+      "ok": 11330
+    }
+  },
+  "criterion_counts": {
+    "completeness": {
+      "unassessed": 101,
+      "0": 5952,
+      "2": 12822
+    },
+    "consistency": {
+      "unassessed": 233,
+      "0": 477,
+      "2": 18165
+    },
+    "clarity": {
+      "unassessed": 233,
+      "1": 2,
+      "2": 18640
+    },
+    "conclusion": {
+      "unassessed": 138,
+      "0": 2179,
+      "1": 2,
+      "2": 16556
+    }
+  },
+  "criterion_sources": {
+    "completeness": {
+      "llm": 466,
+      "rule": 18308,
+      "unassessed": 101
+    },
+    "consistency": {
+      "llm": 18165,
+      "rule": 477,
+      "unassessed": 233
+    },
+    "clarity": {
+      "llm": 18640,
+      "rule": 2,
+      "unassessed": 233
+    },
+    "conclusion": {
+      "llm": 16556,
+      "rule": 2181,
+      "unassessed": 138
+    }
+  },
+  "poor_with_completeness_zero": 5952,
+  "poor_with_completeness_zero_percent": 92.58049463369109,
+  "quality_coverage_percent": 99.36423841059603,
+  "n_comparable": 2095,
+  "agreement_coverage_percent": 11.099337748344372,
+  "mean_processing_seconds": 3.173255577905053,
+  "total_processing_seconds": 59895.19903295787,
+  "configuration": {
+    "model": "Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "80887b9f670f211f8f0d8ea0ada87d8ac26f6184d704f1740891f82fe80e9d19",
+    "source_sha256": "f20938b94d0fd0bc450656045ab927ec1f31acf80d21cc585f2502b7d99b7c47",
+    "code_sha256": "299a23d60781b20dfc654acc8aedbe43d31f4128a4c674bbf11ccd870e7a4c5f",
+    "prompt_sha256": "e08173cdf0554585741efc4fbd44f970907f9be1c44c22226692cbc4d6fc13e3",
+    "max_input_tokens": 3072,
+    "max_new_tokens": 512,
+    "packages": {
+      "llama-cpp-python": "0.3.16"
+    },
+    "agent_configuration": {
+      "backend": "llama.cpp",
+      "quantization": "Q4_K_M",
+      "gpu_layers": -1,
+      "weight_sha256": "80887b9f670f211f8f0d8ea0ada87d8ac26f6184d704f1740891f82fe80e9d19"
+    }
+  },
+  "interpretation": "Descriptive automatic outputs, not expert labels or diagnostic accuracy.",
+  "sampling": "Consecutive prefix of the supplied 500000-note extraction; repeated patients.",
+  "snapshot_started_at": "2026-12-07T21:08:58.799984+00:00",
+  "snapshot_finished_at": "2026-12-07T21:08:59.784527+00:00",
+  "snapshot_sha256": "f67ccd3cd0193b0931d3f70b7addb06e98f2dd8e9222d52d3810e5b3bed0cbdc",
+  "analysis_script_sha256": "ec68e8a882ac8f99250231e4787beaf58b24aaf5a2ba83c89613cfb87f44f918",
+  "human_review": {
+    "n_selected": 100,
+    "n_distinct_patients": 100,
+    "seed": 42,
+    "status": "pending",
+    "completed_annotations": 0,
+    "selection": "Uniform sample of distinct patients, then one uniformly selected note per patient.",
+    "estimand": "Patient-balanced textual agreement, not a uniform sample of notes."
+  }
+}

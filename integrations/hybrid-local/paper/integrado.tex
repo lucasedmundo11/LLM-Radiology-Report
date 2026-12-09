@@ -1,0 +1,385 @@
+\documentclass[12pt]{article}
+\usepackage{sbc-template}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx,url,amsmath}
+\sloppy
+
+\title{Avaliação textual de laudos radiológicos com LLMs locais:\\
+detecção controlada de alterações e aplicação exploratória retomável}
+\author{Autores a confirmar\inst{1}}
+\address{Instituição e identificação dos autores a confirmar}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We integrate two complementary research workflows for reference-free textual
+assessment of radiology reports. A controlled arm, reported by a collaborator,
+compares seven local language models on 300 original reports and 300 paired
+artificially altered copies. Reported AUROC reaches 0.75 for HuatuoGPT-3-Grader
+and 0.81 for a post-hoc ensemble. A separate operational arm combines explicit
+rules, criterion-level assessment and per-report checkpoints. Its frozen
+real-data prefix contains 18,875 reports from 2,098 patients: classification
+coverage is 99.36\%, but assessable lexical comparison covers only 11.10\%.
+These distinct datasets and metrics are not pooled. Human annotation of a
+prepared 100-patient sample remains pending. The integration documents
+feasibility and important failure modes, not clinical validity.
+\end{abstract}
+
+\begin{resumo}
+Integramos duas frentes complementares de avaliação textual de laudos.
+Na frente controlada, reportada pelo colaborador, sete modelos locais
+avaliam 300 originais e 300 cópias com alterações artificiais pareadas:
+AUROC de 0,75 para HuatuoGPT-3-Grader e 0,81 para ensemble pós-hoc.
+Na frente operacional, regras explícitas, avaliação por critério e
+checkpoints foram aplicados a um recorte congelado de 18.875 laudos
+de 2.098 pacientes. A cobertura de classificação é 99,36\%, mas apenas
+11,10\% têm comparação lexical avaliável. Os conjuntos e as métricas
+não são agregados. A revisão humana de uma amostra preparada de
+100 pacientes permanece pendente. Os achados demonstram viabilidade
+e modos de falha, não validade clínica.
+\end{resumo}
+
+\section{Introdução}
+Laudos radiológicos comunicam achados e interpretações que apoiam o cuidado.
+Avaliar esse documento, porém, não equivale a confirmar se a interpretação
+da imagem está correta. Um texto pode ser claro e internamente coerente,
+mas factualmente inadequado; pode também ter estrutura não padronizada
+sem conter um erro médico. Essa distinção delimita o presente trabalho:
+examinamos propriedades textuais e detecção de alterações conhecidas,
+sem imagens, prontuário completo ou referência clínica adjudicada.
+
+O MIMIC-IV-Note 2.2 contém 2.321.355 notas radiológicas de 237.427 pacientes
+\cite{mimicnote}. O volume motiva métodos automatizados, mas não demonstra
+prevalência de problemas. O acesso exige credenciamento individual e
+acordo de uso; inferência local é particularmente relevante nesse contexto
+\cite{policy}. Gertz e colaboradores estudaram detecção de erros introduzidos
+em laudos com GPT-4 \cite{gertz2024}. Aqui, os experimentos empregam
+inferência local, sem APIs externas para julgar os documentos.
+
+O trabalho reúne duas contribuições desenvolvidas separadamente.
+O \textbf{braço A}, de Silva \cite{lucas2026}, investiga modelos gerais,
+médicos e treinados para avaliação em um desenho pareado de alterações.
+O \textbf{braço B} implementa rubrica com evidências literais, regras,
+reconstrução da impressão e persistência transacional em uma execução longa.
+As perguntas são complementares: que avaliadores reconhecem alterações
+controladas e quais limites aparecem ao operacionalizar a análise de notas
+reais sem rótulos humanos?
+
+A integração é metodológica e documental, com importação rastreável de
+agregados, não uma nova execução dos dois motores combinados. Não houve
+treinamento de pesos nem transferência de um avaliador do braço A para
+o checkpoint do braço B. Não somamos as coortes nem interpretamos
+métricas de conjuntos distintos como um único ranking.
+
+\section{Referencial teórico e trabalhos relacionados}
+Avaliação sem referência significa que o juiz recebe o próprio documento,
+não um segundo laudo validado como padrão-ouro. Já a avaliação de texto
+gerado frequentemente compara uma hipótese a uma referência. RadGraph
+organiza entidades e relações \cite{radgraph}; RaTEScore compara entidades
+e suas representações \cite{ratescore2024}; GREEN avalia erros em relatórios
+candidatos comparados a referências \cite{green}. São trabalhos relacionados,
+não módulos implementados nesta integração.
+
+A injeção de erros permite conhecer a alteração introduzida e comparar um
+texto com sua cópia perturbada \cite{gertz2024}. Entretanto, a referência é
+a edição artificial, não a verdade clínica da imagem. O original pode
+conter problemas preexistentes, e a perturbação pode criar pistas mais
+fáceis que erros reais. Sensibilidade e especificidade nesse desenho
+referem-se aos rótulos de edição; não são estimativas de desempenho em
+erros clínicos espontâneos.
+
+Modelos gerais, modelos adaptados ao domínio médico e modelos treinados
+para julgar rubricas têm objetivos diferentes. Conhecimento médico não
+implica competência de auditoria. Da mesma forma, concordância entre
+modelos não os transforma em especialistas humanos. O estudo compara
+essas alternativas sem pressupor superioridade de especialização ou tamanho.
+
+\section{Metodologia}
+\subsection{Proveniência e separação dos experimentos}
+O braço A foi consultado no repositório público
+\texttt{lucasedmundo11/LLM-Radiology-Report}, revisão
+\texttt{8b73e0cc}, com hash completo preservado no manifesto da integração
+\cite{lucas2026}. Foram inspecionados código de amostragem, configuração,
+documentação e tabelas do artigo. Os resultados individuais não estão
+versionados; portanto, AUROC, intervalos e testes do colaborador são
+\textbf{reportados}, não recalculados nesta integração.
+
+No braço B, os agregados derivam de execução local e de um snapshot
+SQLite verificado por hash. O recorte foi congelado em 07/12/2026,
+às 18h08 aproximadamente (UTC$-3$), para iniciar a redação, sem escolher
+um valor-alvo de desempenho. A inferência posterior usa outra base.
+Os dados derivados individuais continuam privados.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Unidades e papéis dos conjuntos. Há possíveis sobreposições entre
+extratos reais; suas contagens não devem ser somadas.}
+\label{tab:design}
+\begin{tabular}{p{2.1cm}p{5.7cm}p{5.5cm}}
+\hline Frente & Dados e unidade & Papel \\ \hline
+A & 300 laudos-base/pacientes e uma cópia alterada de cada um: 600 itens &
+Detecção pareada de alterações conhecidas com sete modelos \\
+B, fictício & 10 textos de desenvolvimento e 15 de teste, em grupos distintos &
+Teste técnico do avaliador híbrido Qwen2.5 \\
+B, real & 18.875 notas de 2.098 pacientes, prefixo não alterado &
+Distribuições automáticas, cobertura e falhas operacionais \\
+B, revisão & 100 pacientes do recorte, uma nota por paciente &
+Revisão humana preparada, ainda sem anotações \\
+\hline
+\end{tabular}
+\end{table}
+
+É necessário distinguir \textbf{texto totalmente fictício},
+\textbf{cópia de texto real com alteração artificial} e
+\textbf{texto real não alterado}. Nenhum dado inventado foi acrescentado
+às notas originais do braço B. Os 600 itens do braço A representam
+300 laudos-base, não 600 pacientes. A sobreposição entre pacientes
+dos extratos dos dois braços não foi verificada.
+
+\subsection{Braço A: detecção pareada em textos reais alterados}
+O corpus inicial descrito pelo colaborador contém as primeiras dois
+milhões de notas de uma extração MIMIC, usadas em métricas determinísticas.
+Isso não equivale a dois milhões de inferências LLM. A seleção para
+os juízes exige laudos radiológicos, achados e impressão não vazios,
+exclusão de adendos e comprimento entre os percentis 5 e 95.
+São sorteados 60 pacientes por modalidade: radiografia de tórax,
+tomografia, ressonância, ultrassom e outros, com semente 42 e no máximo
+um laudo por paciente.
+
+Cada um dos 300 originais gera uma única cópia com uma alteração
+determinística. As categorias são omissão, inserção, ortografia,
+lateralidade e outros, incluindo negação ou gravidade. Há 60 alterações
+por categoria e 12 por combinação categoria/modalidade. O desenho
+permite comparar o original à sua cópia, sem acrescentar um paciente.
+Auditoria automática reportada limita a detectabilidade de algumas
+perturbações: 0,95 para lateralidade e 0,83 para omissão.
+Inspeção da perturbação não substitui anotação especializada do original.
+
+Sete modelos são executados localmente via Ollama, em Q4\_K\_M,
+temperatura zero e semente 42: Gemma3-4B, MedGemma-1.5-4B,
+Phi-3.5-mini, MediPhi-Clinical, Qwen3-8B,
+HuatuoGPT-3-Grader-8B e Prometheus-7B-v2.
+O juiz usa checklist de erros e, quando aplicável, notas de dimensões
+de 1 a 5. Essas notas não são a escala 0--2 do braço B.
+Há formatos de prompt específicos para alguns juízes e controles de
+troca de template, além de teste de estabilidade por paráfrase em 50 itens.
+
+Sensibilidade, especificidade e AUROC avaliam o rótulo original/alterado.
+A análise reporta comparações pareadas, controles de multiplicidade e
+bootstrap por laudo-base para respeitar a dependência entre original e
+cópia. A seleção do ensemble ocorreu após observar os resultados;
+seu desempenho é exploratório. Laudos usados em smoke tests que
+informaram o prompt aparecem em análise de sensibilidade reportada,
+não em um suposto teste prospectivo inteiramente intocado.
+
+\subsection{Braço B: rubrica híbrida e reconstrução}
+O primeiro teste local usou 120 textos fictícios, dos quais 105 foram
+destinados a teste por divisão em grupos. Um baseline estrutural
+reconhecia impressão ausente e linguagem vaga, mas não contradições
+de lado ou negação. Essa etapa motivou uma rubrica híbrida com
+completude, consistência interna, clareza e conclusão.
+
+Cada dimensão recebe 0, 1, 2 ou nulo. Notas abaixo de 2 exigem justificativa
+e evidência literal, cuja presença no texto é validada. A restrição impede
+citações inventadas, não interpretações incorretas. Regras verificam
+seções e conflitos explícitos de conceito, anatomia, lateralidade e
+polaridade comparáveis. A origem final da nota, regra ou LLM, é registrada.
+Variações legítimas de estrutura podem limitar o parser.
+
+A classe é ruim se há algum zero; regular se não há zeros ou nulos e
+há algum 1; boa se todos são 2. Nulos sem defeito explícito suficiente
+produzem abstenção. Falhas de geração e casos acima do contexto
+permanecem explícitos, sem truncamento silencioso.
+
+Qwen2.5-1.5B e 7B são comparados em GGUF Q4\_K\_M, via llama.cpp local
+\cite{qwen,qwengguf,llamacpp}, usando 3072 tokens de entrada,
+512 de revisão estruturada e 160 de reconstrução, temperatura zero
+e semente 42. O teste separado contém três grupos fictícios, cada qual
+com original e quatro variantes: lateralidade, negação, linguagem vaga
+e ausência de impressão. São 15 casos, distintos dos dez de desenvolvimento;
+não houve ajuste posterior para melhorar o resultado nesse mesmo teste.
+
+Na tarefa de reconstrução, somente os achados são fornecidos ao modelo,
+ocultando a impressão médica. Depois, um comparador lexical independente
+verifica conceitos, anatomia, lado e negação. Ele \textbf{não é outro LLM
+atuando como juiz}. Concordância lexical não implica equivalência semântica
+completa. Achados já escritos pelo médico não constituem interpretação
+independente das imagens.
+
+\subsection{Persistência, revisão humana e governança}
+O braço B confirma cada nota concluída em SQLite, com transação,
+hashes de entrada, código e configuração, e retomada por offset.
+Um painel consulta somente agregados em modo leitura. O braço A mantém
+saídas JSONL por item e pula identificadores já processados.
+Os formatos de persistência não foram unificados, e não houve troca
+de modelo dentro de um checkpoint iniciado.
+
+No recorte real do braço B foram sorteados 100 pacientes distintos
+e uma nota por paciente, semente 42. A amostra é balanceada por paciente,
+não uniforme entre todas as notas. Dois revisores deverão anotar
+independentemente, cegos aos resultados automáticos, com adjudicação
+posterior. Na comparação, a origem médica ou gerada do texto é identificada:
+o cegamento não é completo. Kappa, matriz de confusão e acertos contra
+referência humana continuam pendentes.
+
+Os extratos MIMIC exigem acesso individual autorizado; não devem ser
+publicados ou enviados a serviços externos sem condições compatíveis
+com a DUA \cite{policy}. Licenças de código não liberam dados ou pesos:
+os modelos do braço A possuem condições distintas, inclusive acesso
+condicionado em algumas famílias. Não se afirma que toda a pilha seja
+integralmente open source. Colab/vLLM permanece alternativa proposta
+no braço A, sem execução documentada; inferência local não prova,
+por si só, conformidade de todo o fluxo.
+
+\section{Resultados e discussão}
+\subsection{Braço A: detecção de alterações reportada pelo colaborador}
+\input{lucas_detection_table.tex}
+HuatuoGPT-3-Grader apresenta a maior AUROC individual reportada,
+0,75, contra 0,61 do baseline de regras. O ensemble de cinco modelos
+atinge 0,81, mas foi formado após a inspeção dos desempenhos e não
+constitui validação independente. A Tabela~\ref{tab:lucas} mostra
+estimativas pontuais da tabela do artigo do colaborador; não houve
+reestimação de intervalos a partir das predições.
+
+O ponto de operação altera a interpretação. Phi-3.5-mini tem sensibilidade
+0,84 e especificidade 0,42: detecta mais alterações, mas sinaliza muitos
+originais. Huatuo tem sensibilidade 0,61 e especificidade 0,87.
+Ao exigir especificidade de pelo menos 0,90, sua sensibilidade cai a
+0,29, enquanto Gemma3 e Qwen3 atingem 0,44 e 0,41.
+Portanto, maior AUROC não significa melhor escolha para todo uso.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{../outputs/aggregate/integracao-lucas-20261209/lucas-detection.png}
+\caption{AUROC reportada no braço A, em um mesmo desenho pareado de
+600 itens. O ensemble é pós-hoc; nenhuma barra representa acurácia clínica.}
+\label{fig:lucas}
+\end{figure}
+
+Nas comparações reportadas, a adaptação médica não melhora todos os pares:
+Gemma3 tem AUROC 0,70 e MedGemma 0,54; Phi-3.5, 0,70, e MediPhi, 0,69.
+Qwen3 tem 0,69 e Huatuo, 0,75. A troca de prompts preserva vantagem
+de Huatuo sobre Qwen3: no template genérico, 0,78 contra 0,69; no
+template Huatuo, 0,75 contra 0,58. Esses controles sustentam uma
+diferença entre os avaliadores naquele desenho, não uma prova causal
+universal de benefício do treinamento médico ou por rubrica.
+
+A sensibilidade a omissão reportada é baixa: 0,43 para Huatuo e 0,05
+para Qwen3. O tamanho também importa: a AUROC de Huatuo cai de 0,80
+no tercil mais curto para 0,71 no mais longo. A estabilidade à paráfrase
+varia por modelo; notas holísticas têm baixa concordância intermodelos.
+Isso apoia avaliar erros específicos e cobertura, em vez de depender
+apenas de uma nota geral.
+
+Na análise exploratória de adendos, 250 laudos por grupo foram pareados
+por modalidade e tercil de tamanho. As proporções sinalizadas foram
+22,4\% com adendo e 17,2\% sem, com $p=0{,}085$; a razão de chances
+ajustada foi 1,37, com $p=0{,}17$. O sinal não confirma discriminação
+útil de problemas reais, e adendo não constitui padrão-ouro de erro.
+
+\subsection{Braço B: teste fictício e dependência das regras}
+No teste fictício de 15 casos, Qwen2.5-1.5B com regras acertou 14/15
+e abstém-se em um caso; Qwen2.5-7B com regras acertou 12/15.
+Sem regras, foram 3/15 e 9/15. A cobertura foi 93,33\% e 100\%.
+O Macro-F1 1,000 do híbrido menor considera somente os 14 classificados,
+não elimina a falha. O modelo maior errou as três variantes vagas.
+Os tempos médios foram 2,85 e 14,28 segundos por texto.
+
+O resultado favorece a combinação menor nesse teste, não estabelece
+superioridade geral do modelo menor. Ambos pertencem à mesma família,
+e o ganho híbrido depende das regras. Os 105 casos do baseline inicial,
+os 15 casos fictícios e os 600 itens do braço A têm desenhos diferentes;
+seus escores não são diretamente comparáveis nem devem ser combinados.
+
+\subsection{Braço B: recorte real e cobertura operacional}
+\input{real_cutoff_table.tex}
+O recorte contém 18.875 notas de 2.098 pacientes, ou 3,775\% do arquivo
+de 500 mil notas usado pela execução local. É um prefixo consecutivo,
+não uma amostra aleatória de toda a população.
+Foram classificadas 12.326 como boa e 6.429 como ruim; 120 ficaram sem
+classe e nenhuma recebeu regular. A cobertura é 99,36\%, não uma taxa
+de acerto.
+
+Entre os sinalizados como ruins, 5.952 (92,58\%) tiveram completude zero.
+Nos critérios finais, 18.308 notas de completude vieram de regras e
+466 do LLM, com 101 não avaliadas. As 477 notas zero de consistência
+tiveram origem final registrada nas regras.
+Isso evidencia a influência estrutural do sistema, mas não permite
+decidir sem revisão humana se faltou conteúdo ou reconhecimento de formato.
+
+A comparação lexical foi avaliável em apenas 2.095 casos (11,10\%):
+621 concordantes, 1.266 parcialmente concordantes e 208 discordantes.
+Houve 9.235 não avaliáveis pelo comparador e 7.545 sem comparação,
+incluindo 5.319 por achados ausentes/ambíguos, 1.191 por impressão ausente
+e 1.035 por geração inválida. A proporção nos avaliáveis não deve ser
+generalizada para toda a série. Discordância não significa erro do médico.
+
+O tempo médio foi 3,17 segundos por nota, excluindo pausas, carregamento
+e exportações. A aplicação de Huatuo ou do ensemble a esse recorte
+\textbf{não foi executada}. A revisão dos 100 pacientes também não foi
+concluída. O valor demonstrado é a operação persistente com falhas
+observáveis, e não o diagnóstico automatizado.
+
+\subsection{Síntese e ameaças à validade}
+As duas frentes convergem em uma conclusão: produzir uma nota é mais
+fácil que estabelecer sua validade. O braço A mostra limites de
+detecção, omissões e estabilidade; o braço B mostra forte dependência
+de estrutura e comparação avaliável em uma minoria.
+O checklist do braço A e a rubrica híbrida do braço B não são escalas
+equivalentes, e desempenho no primeiro não calibra automaticamente o segundo.
+
+O teste pareado seleciona documentos elegíveis com achados e impressão;
+a operação sequencial inclui formatos que falham nessa seleção.
+Essa diferença, além de modelos, rubricas e métricas, impede atribuir
+as diferenças observadas a um único componente. A detecção de alterações
+intencionais pode ser mais fácil que a de problemas espontâneos, e
+originais não são controles clinicamente certificados.
+
+Os dados são em inglês e de um único centro, sem imagens ou referência
+humana. As quantizações e plataformas diferem; latências são descritivas,
+não um benchmark comum de eficiência.
+Há dependência entre notas do mesmo paciente no recorte real e possível
+sobreposição entre extratos dos dois braços.
+Os resultados do colaborador não foram recalculados nesta integração;
+o manifesto e as fontes permitem rastrear, não substituir, sua reprodução.
+Ensemble pós-hoc, ajustes informados por smoke tests e a ausência de
+regular exigem cautela e novo teste antes de qualquer generalização.
+
+\section{Conclusão}
+Integramos uma comparação controlada de sete avaliadores e uma aplicação
+híbrida retomável em laudos reais. A primeira reporta AUROC individual
+máxima de 0,75 e ensemble exploratório de 0,81, mas dificuldade com
+omissões e ausência de confirmação na análise de adendos.
+A segunda disponibiliza classes para 99,36\% do recorte, porém comparação
+avaliável para apenas 11,10\%, com sinalizações predominantemente estruturais.
+Não há evidência suficiente de validade clínica.
+
+O próximo passo é a referência humana independente e a adjudicação dos
+100 pacientes, sem usar esse mesmo conjunto para ajustes e teste final.
+Aplicar avaliadores especializados, revisar o parser e verificar a
+impressão frase a frase são hipóteses para novos experimentos versionados.
+O trabalho não mede saúde média, prevalência de doença ou taxa de erro
+médico e não deve orientar decisões sobre pacientes.
+
+\bibliographystyle{sbc}
+\bibliography{references}
+
+\section{Declaração do uso de IA}
+A frente local e a síntese integrada usaram GitHub Copilot, com
+GPT-6.1 Sol, no apoio à programação, organização e redação preliminar.
+Os laudos e respostas individuais dessa frente não foram exibidos ao
+modelo deste chat; somente código, exemplos fictícios e agregados foram usados.
+A documentação original de Silva informa apoio de Claude Code e declara
+que trechos curtos de laudos e respostas foram exibidos durante depuração
+\cite{lucas2026}. Esta integração não acessa nem reproduz esses trechos e
+não presume conformidade desse procedimento com a DUA. Os responsáveis
+devem revisar governança, autoria, licenças e texto antes da submissão.
+Nenhum assistente substituiu os revisores clínicos, cuja avaliação permanece
+pendente. A inferência dos experimentos descritos foi local; resultados
+reportados e resultados executados nesta frente foram identificados separadamente.
+
+\end{document}
