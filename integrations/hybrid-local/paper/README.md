@@ -1,8 +1,15 @@
 # Artigo SBC
 
 `integrado.tex` / `integrado.pdf` são a **versão integrada com Lucas**:
-benchmark controlado do colaborador (resultados reportados em revisão fixa)
-e aplicação híbrida local (resultados executados e congelados).
+primeiro a caracterização da qualidade textual dos dados pelo avaliador híbrido
+local (resultados executados e congelados); depois o desempenho dos instrumentos
+em testes controlados (teste fictício do híbrido e benchmark do colaborador,
+reportado em revisão fixa). A justificativa é que indicadores automáticos
+precisam de evidências sobre capacidades e limites de quem os produz.
+Essa ordem científica não descreve uma execução sequencial comum: os sete
+LLMs não avaliaram o recorte de 18.875 notas, e o benchmark não valida
+diretamente seus indicadores. Desempenho discriminativo não é eficiência
+computacional; latências de plataformas diferentes não são comparadas.
 `main.tex` / `main.pdf` preservam a versão anterior, somente da frente local.
 Autores e instituição permanecem como placeholders; a revisão humana
 de 100 pacientes ainda está pendente. Nenhuma versão tem validação clínica.

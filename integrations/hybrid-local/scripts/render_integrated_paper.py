@@ -20,7 +20,7 @@ def main():
         raise ValueError("Inconsistent local snapshot denominators.")
     lines = [
         r"\begin{table}[ht]", r"\centering", r"\small",
-        r"\caption{Detecção de alterações no conjunto pareado do braço A: valores "
+        r"\caption{Desempenho dos avaliadores no benchmark pareado (metodologia 2): valores "
         r"reportados por Silva, não recalculados nesta integração. AUROC não é acurácia. "
         r"O ensemble foi selecionado após a observação dos resultados.}",
         r"\label{tab:lucas}", r"\begin{tabular}{lrrrr}",

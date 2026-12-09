@@ -34,8 +34,13 @@ Nenhum dado foi baixado do Drive.
 ## Entregas
 
 **Artigo integrado com Lucas:** `paper/integrado.pdf` e `paper/integrado.tex`
-reúnem o benchmark pareado de sete modelos do colaborador e a aplicação local,
-sem somar amostras ou confundir AUROC com cobertura. O artigo anterior permanece
+apresentam primeiro a caracterização da qualidade textual dos dados locais
+e depois o desempenho dos avaliadores nos testes controlados: o teste fictício
+do híbrido e o benchmark pareado de sete modelos do colaborador.
+A segunda metodologia contextualiza limites dos instrumentos, mas não valida
+diretamente os indicadores reais; os sete LLMs não avaliaram esse recorte.
+Não se somam amostras nem se confundem AUROC, cobertura e eficiência
+computacional. O artigo anterior permanece
 em `paper/main.pdf`. A integração científica/documental está descrita em
 `docs/INTEGRACAO_LUCAS.md`; não foi feita nova inferência combinada nem merge
 dos motores. O adaptador `scripts/import_lucas_aggregates.py` registra a revisão,

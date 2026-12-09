@@ -19,18 +19,29 @@ trabalho de Lucas Edmundo Mello Silva.
 
 ## Como as partes se complementam
 
-| Frente | Trabalho do Lucas | Trabalho local do usuário |
-|---|---|---|
-| Pergunta | Quais avaliadores detectam melhor alterações conhecidas? | Como avaliar, persistir e auditar notas reais em uma execução longa? |
-| Dados de teste | 300 originais MIMIC + 300 cópias alteradas, pareados | Testes totalmente fictícios; piloto e recorte real não alterado |
-| Amostragem | 60 pacientes por modalidade em cinco modalidades, sem paciente repetido | Prefixo real de 18.875 notas, com 2.098 pacientes; revisão de 100 pacientes preparada |
-| Modelos | Sete gerais, médicos e avaliadores especializados | Qwen2.5 1.5B/7B; regras explícitas e comparação lexical |
-| Avaliação | AUROC, sensibilidade/especificidade, estabilidade, controles de prompt | Critérios e evidência literal, cobertura, proveniência e falhas |
-| Persistência | JSONL por item, retomada por identificador | SQLite transacional por nota, hashes, retomada por offset e painel local |
+O artigo segue uma pergunta única: **como caracterizar a qualidade textual
+dos dados sem tomar a saída automática como verdade?** Para respondê-la,
+apresenta primeiro os indicadores nos dados e depois evidências sobre o
+desempenho e os limites dos instrumentos que os produzem.
 
-O braço A seleciona e estuda avaliadores sob alterações controladas.
-O braço B demonstra a operação e seus limites em documentos reais.
-**Um braço não valida clinicamente o outro.**
+| Ordem científica | Questão | Evidência e papel |
+|---|---|---|
+| Metodologia 1: qualidade textual dos dados | Quais propriedades e lacunas de avaliação aparecem nos documentos reais? | Híbrido Qwen 1.5B + regras em 18.875 notas de 2.098 pacientes; critérios, classes, cobertura e falhas. Revisão humana de 100 pacientes preparada, sem anotações. |
+| Metodologia 2: desempenho dos avaliadores | Como os instrumentos respondem a alterações conhecidas? | Teste separado de 15 textos fictícios do híbrido e benchmark reportado de sete LLMs em 300 originais + 300 cópias alteradas pareadas. Conjuntos e escalas distintos, sem ranking conjunto. |
+
+A segunda metodologia contextualiza a primeira, mas **não valida diretamente
+os indicadores reais**. Os sete LLMs não avaliaram o recorte de 18.875 notas.
+Não houve fluxo experimental sequencial comum; a ordem é da argumentação
+científica. O teste fictício é evidência separada sobre o próprio híbrido.
+Desempenho discriminativo (AUROC, sensibilidade/especificidade) não é eficiência
+computacional; tempos em hardwares/configurações diferentes não formam um
+benchmark de eficiência.
+
+Para rastrear a origem, os registros históricos abaixo mantêm os rótulos
+**A = benchmark do Lucas** e **B = execução local**. Eles não representam a
+ordem do artigo revisado, que apresenta a caracterização local primeiro.
+Os motores e a persistência permanecem independentes: SQLite por nota no
+módulo local, JSONL por item no projeto original.
 
 ## Três significados diferentes de dados
 
