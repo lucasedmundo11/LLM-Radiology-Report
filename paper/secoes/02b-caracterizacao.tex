@@ -1,0 +1,44 @@
+\section{Caracterização da qualidade textual dos dados}\label{sec:caracterizacao}
+
+Antes de perguntar quão bem um LLM detecta alterações, interessa entender quais propriedades dos dados podem ser avaliadas e quais ficam sem medida. As métricas determinísticas da Seção~\ref{sec:metodo} descrevem estrutura e linguagem em todo o conjunto; aqui acrescentamos uma rubrica híbrida aplicada nota a nota e a cobertura de uma comparação textual entre achados e impressão. O objetivo é descrever os dados e tornar visíveis os limites da mensuração, não antecipar o desempenho dos sete modelos avaliados nas seções seguintes.
+
+\subsection{Recorte e procedimento}
+Analisamos um prefixo consecutivo de 18.875 notas de 2.098 pacientes, extraído de uma cópia local de 500 mil notas do MIMIC-IV-Note. Os agregados vêm de uma execução local congelada em 07/12/2026 e registrada por \emph{hashes}; nenhuma nova inferência foi feita para este texto. O prefixo não é uma amostra aleatória, inclui várias notas por paciente e não coincide com o conjunto pareado das Seções~\ref{sec:metodo} e~\ref{sec:resultados}. A sobreposição entre os dois extratos não foi verificada, e suas contagens não devem ser somadas.
+
+Um avaliador local combina o Qwen2.5-1.5B~\cite{Qwen_Qwen25_2024} quantizado em Q4\_K\_M, executado via llama.cpp~\cite{llamacpp_2026}, com regras explícitas de seções e de conflitos textuais. A rubrica pontua completude, consistência interna, clareza e conclusão com 0, 1, 2 ou nulo, registrando se cada nota veio de regra ou do LLM. Notas abaixo de 2 exigem justificativa e uma evidência literal verificada no texto, o que não garante interpretação correta. A classe é \emph{ruim} se há algum zero, \emph{regular} se não há zeros nem nulos e há algum 1, e \emph{boa} se todos os critérios recebem 2. Nulos sem defeito explícito suficiente produzem abstenção, e as falhas permanecem no denominador de cobertura.
+
+Como medida adicional, o modelo reconstrói uma impressão recebendo somente os achados, sem consultar a impressão do médico. Em seguida, um comparador lexical, e não outro LLM, verifica conceitos, anatomia, lateralidade e negação. Compatibilidade lexical não equivale a concordância clínica nem a um diagnóstico independente das imagens. A execução é retomável por nota.
+
+\subsection{Indicadores observados e implicações}
+Das 18.875 notas, 12.326 foram classificadas como boas, 6.429 como ruins e 120 ficaram não classificáveis; nenhuma recebeu a classe regular (Tabela~\ref{tab:caracterizacao}). A cobertura de classe é de 99,36\% (18.755/18.875), o que não é uma medida de acurácia. Entre as notas classificadas como ruins, 5.952/6.429 (92,58\%) tiveram completude zero. Nesse critério, 18.308 notas finais vieram das regras, 466 do LLM e 101 ficaram sem avaliação. Isso sugere investigar tanto conteúdo ausente quanto formatos não reconhecidos pelo parser, sem interpretar automaticamente uma classe ruim como erro clínico.
+
+A comparação lexical foi avaliável em apenas 2.095/18.875 notas (11,10\%): 621 concordantes, 1.266 parcialmente concordantes e 208 discordantes. Houve 9.235 notas não avaliáveis pelo comparador e 7.545 sem comparação, incluindo 5.319 por achados ausentes ou ambíguos, 1.191 por impressão ausente e 1.035 por geração inválida. Portanto, as proporções observadas nos casos avaliáveis não podem ser generalizadas para todo o recorte.
+
+\begin{table}[ht]
+\centering
+\caption{Caracterização do recorte de 18.875 notas: resultados automáticos, não rótulos clínicos. Os percentuais usam o total de notas do recorte.}
+\label{tab:caracterizacao}
+\small
+\begin{tabular}{llrr}
+\toprule
+Tarefa & Saída & $n$ & \% \\
+\midrule
+Qualidade & Boa & 12.326 & 65,30 \\
+Qualidade & Regular & 0 & 0,00 \\
+Qualidade & Ruim & 6.429 & 34,06 \\
+Qualidade & Não classificável & 120 & 0,64 \\
+\midrule
+Comparação & Concordante & 621 & 3,29 \\
+Comparação & Parcialmente concordante & 1.266 & 6,71 \\
+Comparação & Discordante & 208 & 1,10 \\
+Comparação & Não avaliável & 9.235 & 48,93 \\
+Comparação & Sem comparação & 7.545 & 39,97 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O próprio avaliador híbrido foi examinado em um teste separado com 15 textos inteiramente fictícios: o Qwen2.5-1.5B com regras acertou 14/15, com uma abstenção, e a versão de 7B com regras, 12/15; sem regras, os acertos caíram para 3/15 e 9/15. Essa evidência técnica não estima a acurácia nas notas reais e não entra na comparação dos sete LLMs, cujas tarefas e escalas são diferentes.
+
+Foi preparada uma revisão de 100 pacientes distintos, com uma nota por paciente, mas nenhuma anotação humana foi concluída. A interpretação atual é, portanto, descritiva: não mede saúde, prevalência ou erro médico. Notas, identificadores e respostas individuais permanecem privados, conforme o acordo de uso de dados e a orientação do PhysioNet sobre o uso de LLMs~\cite{PhysioNet_LLM_2025}. As licenças dos pesos variam, e a execução desta etapa no Colab com vLLM não foi validada.
+
+Em síntese, ter uma classificação disponível não garante qualidade, e a estrutura dos dados determina o que pode ser medido. Na sequência, o desenho controlado mede a capacidade discriminativa dos modelos em 300 laudos originais e 300 cópias alteradas, pareados por laudo-base. Os sete modelos não foram aplicados a este recorte, de modo que seu AUROC não valida diretamente os indicadores acima; o recorte também não foi usado para selecionar a amostra ou os modelos, nem permite comparar eficiência entre hardwares distintos.
